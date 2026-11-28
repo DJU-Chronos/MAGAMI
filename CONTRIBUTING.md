@@ -24,7 +24,7 @@ git switch -c feat/homepage-collector
 python -m unittest discover -s tests
 git status
 git add src/magami/collect_homepage.py tests/test_collect_homepage.py
-git commit -m "[기능] 메인 공지 칸 파싱 추가 (#12)"
+git commit -m "[기능] 메인 공지 칸 파싱 추가 (#24)"
 
 # 4. 처음 올릴 때만 -u (이후엔 git push)
 git push -u origin feat/homepage-collector
@@ -53,6 +53,7 @@ git log --author="<내 GitHub 아이디>" --oneline  # 내 커밋만 보기
 |---|---|
 | push가 거절됨 (`rejected ... fetch first`) | `git pull origin <내 브랜치>` 후 다시 push |
 | PR에 "This branch has conflicts" | Claude Code에 "PR #번호 충돌을 main 기준으로 해결해 줘" → 해결 커밋 push → **다시 승인 필요** |
+| 앞 PR 위에 쌓아 만든 PR | 앞 PR이 **머지된 뒤에** 이 PR에서 main을 합친다(Update branch). 앞 PR 머지 전에 합치면 GitHub이 충돌로 표시할 수 있다. 합친 뒤에는 다시 승인을 받고 바로 머지한다 |
 | 비밀 파일을 이미 커밋함 | `.gitignore`에 추가해도 이미 올라간 파일은 빠지지 않는다. 바로 팀장에게 알리고 키를 폐기·재발급 |
 | main에 직접 push가 안 됨 | 정상이다. main은 보호되어 PR로만 바뀐다 |
 
@@ -81,7 +82,7 @@ git log --author="<내 GitHub 아이디>" --oneline  # 내 커밋만 보기
 | `[설정]` | 환경·설정·폴더 구조 |
 | `[테스트]` | 테스트·평가 |
 
-예시: `[기능] 메인 공지 칸 수집기 추가 (#12)`
+예시: `[기능] 메인 공지 칸 수집기 추가 (#24)`
 
 ## Pull Request
 
