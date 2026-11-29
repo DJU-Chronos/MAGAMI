@@ -44,6 +44,7 @@ SCHEMA_ORDER = (
     "collected_at",
 )
 SOURCES = ("auto", "extension", "prompt")
+INSTAGRAM_POST = ("p", "reel", "reels", "tv")
 
 
 def load_prompt(path: Path = PROMPT_PATH) -> str:
@@ -143,8 +144,11 @@ def make_id(url: str | None) -> str:
     parts = [p for p in parsed.path.split("/") if p]
     query = parse_qs(parsed.query)
 
-    if "instagram.com" in host and len(parts) >= 2 and parts[0] in ("p", "reel"):
-        return f"instagram_{parts[1]}"
+    if host == "instagram.com" or host.endswith(".instagram.com"):
+        # 게시물 주소는 /p/번호/ 와 /계정/p/번호/ 두 가지
+        for kind, code in list(zip(parts, parts[1:]))[:2]:
+            if kind in INSTAGRAM_POST:
+                return f"instagram_{code}"
     if "nttSn" in query:  # 대전대학교 홈페이지 게시판 글 번호
         site = parts[0] if parts else "main"
         return f"homepage_{site}_{query['nttSn'][0]}"

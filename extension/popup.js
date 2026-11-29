@@ -23,7 +23,7 @@ function showStatus(message, isError = false) {
 
 // ---------------------------------------------------------------- 웹페이지 안에서 실행되는 함수
 // 사용자가 이미 연 페이지만 읽는다. 아무것도 새로 내려받지 않고 저장하지 않는다.
-function readCurrentPage(maxText, maxImages, withImages) {
+function readCurrentPage(maxText, maxImages, withImages, instaCode) {
   const clean = (s) => String(s || "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   let title = document.title;
   let text = "";
@@ -57,12 +57,23 @@ function readCurrentPage(maxText, maxImages, withImages) {
   }
 
   // 3) 포스터: 이미 화면에 불러온 큰 이미지를 캔버스로 옮겨 담는다 (새 요청 없음)
+  // 인스타그램은 같은 화면에 다른 게시물 사진도 있으므로, 연 게시물(창 또는 본문) 안에서 다른 게시물로 가는 링크의 사진은 뺀다
+  const isPost = (path) => /^\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/[^/]+/.test(path);
+  const postRoot = instaCode
+    ? [...document.querySelectorAll('[role="dialog"]')].find((d) => d.querySelector("time")) || document.querySelector("main") || document
+    : document;
+  const isOtherPost = (img) => {
+    const a = instaCode && img.closest("a[href]");
+    if (!a) return false;
+    const path = new URL(a.href).pathname;
+    return isPost(path) && !path.split("/").includes(instaCode);
+  };
   const images = [];
   let skipped = 0;
   if (withImages) {
-    const candidates = [...document.images]
+    const candidates = [...postRoot.querySelectorAll("img")]
       .filter((img) => img.complete && img.naturalWidth >= 300 && img.naturalHeight >= 300)
-      .filter((img) => !img.closest("header, nav, footer, aside"))
+      .filter((img) => !img.closest("header, nav, footer, aside") && !isOtherPost(img))
       .sort((a, b) => b.naturalWidth * b.naturalHeight - a.naturalWidth * a.naturalHeight);
     for (const img of candidates) {
       if (images.length >= maxImages) break;
@@ -236,13 +247,18 @@ async function run() {
       return;
     }
 
+    if (MAGAMI.isInstagram(tab.url) && !MAGAMI.instagramCode(tab.url)) {
+      showStatus("인스타그램은 게시물 하나를 연 뒤 눌러 주세요.", true);
+      return;
+    }
+
     showStatus("공지를 읽는 중…");
     const withImages = $("with-images").checked;
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["vendor/Readability.js"] });
     const [{ result: page }] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: readCurrentPage,
-      args: [MAX_TEXT, MAX_IMAGES, withImages],
+      args: [MAX_TEXT, MAX_IMAGES, withImages, MAGAMI.instagramCode(tab.url)],
     });
 
     let images = page.images.map((data) => ({ mimeType: "image/jpeg", data }));

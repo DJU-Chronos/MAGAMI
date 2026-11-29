@@ -78,13 +78,27 @@ const MAGAMI = (() => {
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
+  function isInstagram(url) {
+    const host = new URL(url).hostname;
+    return host === "instagram.com" || host.endsWith(".instagram.com");
+  }
+
+  // 인스타그램 게시물 번호. 주소는 /p/번호/ 와 /계정/p/번호/ 두 가지. 게시물이 아니면 null
+  function instagramCode(url) {
+    if (!isInstagram(url)) return null;
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    for (const i of [0, 1]) {
+      if (["p", "reel", "reels", "tv"].includes(parts[i]) && parts[i + 1]) return parts[i + 1];
+    }
+    return null;
+  }
+
   async function makeId(url) {
     if (!url) return "unknown_" + Date.now();
     const u = new URL(url);
     const parts = u.pathname.split("/").filter(Boolean);
-    if (u.hostname.includes("instagram.com") && parts.length >= 2 && ["p", "reel"].includes(parts[0])) {
-      return `instagram_${parts[1]}`;
-    }
+    const post = instagramCode(url);
+    if (post) return `instagram_${post}`;
     const ntt = u.searchParams.get("nttSn");
     if (ntt) return `homepage_${parts[0] || "main"}_${ntt}`;
     return "web_" + (await sha1Hex(url)).slice(0, 10);
@@ -194,7 +208,7 @@ const MAGAMI = (() => {
 
   return {
     AI_FIELDS, SCHEMA_ORDER, normalizeDate, normalizeTime, parseResponse,
-    makeId, makeNotice, buildUserMessage, calendarUrl, nowKst, todayKst,
+    makeId, isInstagram, instagramCode, makeNotice, buildUserMessage, calendarUrl, nowKst, todayKst,
     applyEdits, upsertSaved, sortSaved, daysLeft,
   };
 })();
