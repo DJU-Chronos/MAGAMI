@@ -1,33 +1,26 @@
 # 매일 자동 실행과 새 공지 이메일 알림
 
-[`.github/workflows/daily.yml`](../.github/workflows/daily.yml)이 매일 09:00(한국 시간)에 한 번 실행됩니다.
+매일 자동 실행은 **내 컴퓨터에서 하루 1번** 합니다. 등록 방법은 아래 [내 컴퓨터에서 매일 실행 (Windows)](#내-컴퓨터에서-매일-실행-windows)에 있습니다.
+GitHub Actions에서는 학교 홈페이지에 연결되지 않아 이렇게 바꿨고([`decisions.md`](decisions.md) D8), Actions의 예약 실행은 껐습니다(#47).
 
 ```
 config/channels.yaml의 허용된 메인 공지 칸 → 제목·날짜·링크 수집 (src/magami/collect_homepage.py)
-→ data 브랜치의 notices.json과 비교 (src/magami/store.py)
+→ 내 컴퓨터의 data/notices.json과 비교 (src/magami/store.py)
 → 새 공지가 있으면 이메일 알림 (src/magami/notify.py)
-→ data 브랜치에 notices.json 저장
+→ data/notices.json에 저장
 ```
 
-- 결과를 `main`이 아니라 **`data` 브랜치**에 저장하는 이유: `main`은 보호 규칙(PR + 승인 필수) 때문에 자동 커밋을 받지 않습니다.
 - 메인 공지 칸에는 제목·날짜·링크만 있으므로 자동 수집된 공지의 마감일은 비어 있습니다. 메일의 링크를 열고 크롬 확장으로 마감일을 정리합니다.
-- 한 채널에서 오류가 나도 나머지 채널은 계속 수집합니다. 모든 채널이 실패했을 때만 실행이 실패(빨간 표시)로 끝납니다.
+- 한 채널에서 오류가 나도 나머지 채널은 계속 수집합니다. 모든 채널이 실패했을 때만 실행이 실패로 끝납니다.
 
-## 켜는 방법 (fork한 사람도 같음)
+## 메일 알림 준비: Gmail 앱 비밀번호
 
-### 1. Gmail 앱 비밀번호 만들기
-
-일반 Gmail 비밀번호로는 보낼 수 없습니다. **앱 비밀번호**(16자리)가 필요합니다.
+일반 Gmail 비밀번호로는 보낼 수 없습니다. **앱 비밀번호**(16자리)가 필요합니다. 메일이 필요 없으면 건너뛰세요. 수집·저장은 그대로 됩니다.
 
 1. 보내는 데 쓸 Google 계정에 **2단계 인증**을 켭니다. (Google 계정 → 보안)
 2. Google 계정 → 보안 → **앱 비밀번호** (검색창에 "앱 비밀번호" 입력) → 이름에 `magami` → 만들기
 3. 나온 16자리를 복사합니다. 이 화면을 닫으면 다시 볼 수 없습니다.
-
-> 개인 메인 계정 대신 알림 전용 Gmail 계정을 하나 만들어 쓰는 것을 권장합니다.
-
-### 2. GitHub Secrets 등록
-
-레포 → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**
+4. 레포 최상위의 `.env`에 넣습니다. (`.env.example`을 복사해 쓰면 됩니다)
 
 | 이름 | 값 |
 |---|---|
@@ -35,17 +28,15 @@ config/channels.yaml의 허용된 메인 공지 칸 → 제목·날짜·링크 �
 | `SMTP_PASSWORD` | 앱 비밀번호 16자리 |
 | `ALERT_EMAIL_TO` | 받을 주소 (여러 개면 쉼표로 구분) |
 
-Secrets가 없으면 알림만 건너뛰고 수집·저장은 그대로 합니다.
+> 개인 메인 계정 대신 알림 전용 Gmail 계정을 하나 만들어 쓰는 것을 권장합니다.
 
-### 3. Actions 권한 확인
+## GitHub Actions 워크플로 (수동 실행만)
 
-레포 → **Settings** → **Actions** → **General** → **Workflow permissions** → **Read and write permissions** → Save
+[`.github/workflows/daily.yml`](../.github/workflows/daily.yml)은 예약 실행을 끄고 **수동 실행만** 남겨 두었습니다. 학교 홈페이지에 GitHub에서 다시 연결되는지 확인할 때만 씁니다.
 
-### 4. 실행해 보기
-
-레포 → **Actions** → **매일 공지 수집** → **Run workflow**. 끝나면 `data` 브랜치에 `notices.json`이 생깁니다.
-
-> **fork한 레포**는 예약 실행이 처음에 꺼져 있습니다. Actions 탭에서 "I understand my workflows, go ahead and enable them"을 누르고 위 4번을 한 번 실행하세요. 또 GitHub는 60일 동안 레포에 활동이 없으면 예약 실행을 멈춥니다.
+- 실행: 레포 → **Actions** → **매일 공지 수집** → **Run workflow**. 결과는 `data` 브랜치의 `notices.json`에 저장됩니다(`main`은 보호 규칙 때문에 자동 커밋을 받지 않음).
+- 메일까지 확인하려면 레포 → **Settings** → **Secrets and variables** → **Actions**에 위 표의 3개를 같은 이름으로 등록합니다. 없으면 알림만 건너뜁니다.
+- 연결이 다시 되더라도 내 컴퓨터 예약 실행과 **둘 중 하나만** 씁니다 (하루 1회 수집 약속).
 
 ## 내 컴퓨터에서 한 번 실행
 
@@ -90,4 +81,4 @@ python -m magami.daily                    # data/notices.json 저장 + (설정�
 
 - 하루 1번만 실행합니다. 그 시각에 PC가 꺼져 있었으면 다음에 켜고 로그인했을 때 한 번 실행합니다.
 - **공용 PC에는 등록하지 마세요.** 메일 비밀번호가 든 `.env`와 예약 작업이 남습니다.
-- GitHub Actions와 함께 쓰면 하루에 두 번 수집하게 되므로 **둘 중 하나만** 켭니다.
+- GitHub Actions는 예약 실행이 꺼져 있어 하루에 두 번 수집되지 않습니다. 수동 실행은 연결 확인용으로만 씁니다.
