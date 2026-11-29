@@ -5,6 +5,7 @@
 
 - 목록: GitHub data 브랜치(매일 자동 수집 결과) 또는 내 컴퓨터 data/notices.json
 - 크롬 확장에서 저장한 JSON을 올리면 같은 id 공지의 마감일이 채워진다.
+- 프롬프트 방식(AI 채팅) 결과는 원문 링크와 함께 붙여넣어 추가한다.
 - 마감일이 없는 공지는 "미확인"으로 보여 준다.
 - 올린 JSON은 버튼 한 번으로 내 컴퓨터 data/notices.json에 합쳐 저장할 수 있다.
 """
@@ -54,6 +55,28 @@ def parse_upload(raw: bytes) -> list[dict]:
     if not notices:
         raise ValueError("id가 있는 공지가 없습니다")
     return notices
+
+
+def parse_prompt(text: str, url: str, posted_at: str = "", channels: list[dict] | None = None) -> dict:
+    """프롬프트 방식(AI 채팅)의 답을 공지 1건으로 바꾼다. 원문 링크로 id를 만든다.
+
+    답이 JSON이 아니거나 행사명·링크가 없으면 ValueError.
+    """
+    from magami import extract
+
+    url, posted_at = url.strip(), posted_at.strip()
+    if not url.startswith(("https://", "http://")) or not site_of(url)[0]:
+        raise ValueError("원문 링크를 https://부터 넣어 주세요")
+    if posted_at and not extract.normalize_date(posted_at):
+        raise ValueError("게시일은 2026-11-20처럼 넣어 주세요")
+    try:
+        fields = extract.parse_response(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError("AI 답의 JSON 형식이 깨졌습니다. 중괄호 { } 전체를 다시 복사해 주세요") from exc
+    if not fields["title"]:
+        raise ValueError("AI 답에 행사명(title)이 없습니다")
+    return extract.make_notice(
+        fields, url=url, source="prompt", channel=channel_name(url, channels or []), posted_at=posted_at or None)
 
 
 def load_channels() -> list[dict]:
@@ -223,6 +246,27 @@ def main() -> None:
         st.header("크롬 확장 JSON")
         files = st.file_uploader("확장에서 저장한 JSON (여러 개 가능)", type="json", accept_multiple_files=True)
 
+        st.header("프롬프트 방식 결과")
+        with st.form("prompt_form"):
+            prompt_text = st.text_area("AI 채팅이 준 JSON", key="prompt_text", height=120)
+            prompt_url = st.text_input("원문 링크", key="prompt_url", placeholder="https://www.instagram.com/...")
+            prompt_date = st.text_input("게시일 (선택)", key="prompt_date", placeholder="2026-11-20")
+            prompt_add = st.form_submit_button("목록에 추가")
+        pasted: dict[str, dict] = st.session_state.setdefault("pasted", {})
+        if prompt_add:
+            try:
+                added_notice = parse_prompt(prompt_text, prompt_url, prompt_date, load_channels())
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                pasted[added_notice["id"]] = added_notice
+                if added_notice["is_notice"]:
+                    st.success(f"추가했습니다: {added_notice['title']}")
+                else:
+                    st.info("AI가 '신청할 공지가 아님'으로 정리해서 표에는 보이지 않습니다.")
+        if pasted and st.button(f"붙여넣은 {len(pasted)}건 지우기", key="clear_pasted"):
+            pasted.clear()
+
         st.header("보기")
         only_deadline = st.checkbox("마감일 있는 공지만", key="only_deadline")
         hide_past = st.checkbox("마감 지난 공지 숨기기", key="hide_past")
@@ -251,9 +295,11 @@ def main() -> None:
             uploads.append(parse_upload(f.getvalue()))
         except ValueError as exc:
             st.warning(f"{f.name}: {exc} — 이 파일은 건너뜁니다.")
+    if pasted:
+        uploads.append(list(pasted.values()))
     notices = name_channels(combine(base, uploads), load_channels())
     if uploads:
-        st.success(f"확장 JSON {len(uploads)}개 ({sum(len(u) for u in uploads)}건)를 목록에 합쳤습니다.")
+        st.success(f"올린 자료 {len(uploads)}개 ({sum(len(u) for u in uploads)}건)를 목록에 합쳤습니다. (확장 JSON·프롬프트 결과)")
         save_path = Path(local_path) if source == SOURCE_LOCAL else DEFAULT_LOCAL
         if st.button(f"💾 {display_path(save_path)}에 합쳐 저장", key="save",
                      help="지금 목록(올린 JSON 포함)을 이 파일에 합칩니다. 파일에 있던 공지는 지우지 않습니다."):

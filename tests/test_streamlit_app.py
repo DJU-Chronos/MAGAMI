@@ -50,6 +50,41 @@ class ParseUploadTest(unittest.TestCase):
                 app.parse_upload(raw)
 
 
+class ParsePromptTest(unittest.TestCase):
+    ANSWER = '''정리했습니다.
+```json
+{"is_notice": true, "title": "서포터즈 모집", "apply_start": null, "apply_end": "2026.12.5", "deadline": null,
+ "deadline_time": "18시", "target": "재학생", "how_to_apply": "신청 링크"}
+```'''
+    URL = "https://www.instagram.com/p/ABC123/"
+
+    def test_answer_becomes_notice(self):
+        n = app.parse_prompt(self.ANSWER, f" {self.URL} ", "2026-11-20")
+        self.assertEqual((n["id"], n["source"], n["url"]), ("instagram_ABC123", "prompt", self.URL))
+        self.assertEqual((n["deadline"], n["deadline_time"], n["posted_at"]), ("2026-12-05", "18:00", "2026-11-20"))
+
+    def test_fills_deadline_of_collected_notice(self):
+        base = [{**notice("7"), "id": "homepage_sw_7"}]
+        pasted = app.parse_prompt(self.ANSWER, base[0]["url"], channels=ChannelNameTest.CHANNELS)
+        merged = app.combine(base, [[pasted]])
+        self.assertEqual(len(merged), 1)
+        self.assertEqual((merged[0]["deadline"], merged[0]["posted_at"]), ("2026-12-05", "2026-11-20"))
+        self.assertEqual(merged[0]["channel"], "SW중심대학사업단")
+
+    def test_bad_input(self):
+        for text, url, posted in (
+            ("JSON 없음", self.URL, ""),
+            ('{"is_notice": true, "title": }', self.URL, ""),
+            ('{"is_notice": true, "title": null}', self.URL, ""),
+            (self.ANSWER, "", ""),
+            (self.ANSWER, "instagram.com/p/ABC", ""),
+            (self.ANSWER, "https://", ""),
+            (self.ANSWER, self.URL, "어제"),
+        ):
+            with self.subTest(text=text, url=url, posted=posted), self.assertRaises(ValueError):
+                app.parse_prompt(text, url, posted)
+
+
 class ChannelNameTest(unittest.TestCase):
     CHANNELS = [
         {"name": "SW중심대학사업단", "url": "https://www.dju.ac.kr/sw/main.do"},
@@ -234,6 +269,27 @@ class ScreenTest(unittest.TestCase):
         self.run_app(FakeResponse(404))
         self.assertIn("아직 자동 수집 결과가 없습니다", self.at.info[0].value)
         self.assertEqual(self.metrics(), ["0", "0", "0"])
+
+    def test_paste_prompt_answer(self):
+        self.run_app(FakeResponse(200, self.GITHUB_DATA))
+        self.at.text_area(key="prompt_text").set_value(ParsePromptTest.ANSWER)
+        self.at.text_input(key="prompt_url").set_value(ParsePromptTest.URL)
+        self.at.button[[b.label for b in self.at.button].index("목록에 추가")].click()
+        self.run_app(FakeResponse(200, self.GITHUB_DATA))
+        self.assertEqual(self.metrics(), ["4", "3", "1"])
+        self.run_app(FakeResponse(200, self.GITHUB_DATA))  # 다시 그려도 남아 있다
+        self.assertEqual(self.metrics(), ["4", "3", "1"])
+        self.at.button(key="clear_pasted").click()
+        self.run_app(FakeResponse(200, self.GITHUB_DATA))
+        self.assertEqual(self.metrics(), ["3", "2", "1"])
+
+    def test_paste_error_is_shown(self):
+        self.run_app(FakeResponse(200, self.GITHUB_DATA))
+        self.at.text_area(key="prompt_text").set_value(ParsePromptTest.ANSWER)
+        self.at.button[[b.label for b in self.at.button].index("목록에 추가")].click()
+        self.run_app(FakeResponse(200, self.GITHUB_DATA))
+        self.assertIn("원문 링크", self.at.error[0].value)
+        self.assertEqual(self.metrics(), ["3", "2", "1"])
 
     def test_github_error_is_shown(self):
         self.run_app(FakeResponse(500))
