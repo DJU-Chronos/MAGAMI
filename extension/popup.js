@@ -9,6 +9,7 @@ const DEFAULT_MODEL = "gemini-2.5-flash";
 const MAX_TEXT = 15000;   // AI에 보낼 본문 최대 글자 수
 const MAX_IMAGES = 3;     // AI에 보낼 포스터 이미지 최대 장수
 const SAVED_KEY = "savedNotices";
+const DRAFT_KEY = "draft"; // 확인 중인 결과 1건. 창이 닫혀도 남고, 브라우저를 끄면 사라진다
 
 const $ = (id) => document.getElementById(id);
 const form = $("result");
@@ -178,6 +179,31 @@ function refreshLinks() {
   }
 }
 
+// ---------------------------------------------------------------- 확인 중인 결과 (창이 닫혀도 유지)
+async function saveDraft() {
+  if (!currentNotice) return;
+  await chrome.storage.session.set({ [DRAFT_KEY]: { notice: currentNotice, source: $("r-source").textContent } });
+}
+
+function showResult(notice, source) {
+  currentNotice = notice;
+  fillForm(notice);
+  refreshLinks();
+  $("r-source").textContent = source;
+  form.hidden = false;
+}
+
+// 같은 공지 탭에서 다시 열었을 때만 이어서 보여 준다
+async function restoreDraft() {
+  const { [DRAFT_KEY]: draft } = await chrome.storage.session.get(DRAFT_KEY);
+  if (!draft) return;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !/^https?:/.test(tab.url || "") || currentNotice || $("run").disabled) return;
+  if ((await MAGAMI.makeId(tab.url)) !== draft.notice.id || $("run").disabled) return;
+  showResult(draft.notice, draft.source);
+  showStatus("아까 정리한 결과입니다. 이어서 확인하세요.");
+}
+
 // ---------------------------------------------------------------- 내 마감 목록
 async function loadSaved() {
   const { [SAVED_KEY]: list = [] } = await chrome.storage.local.get(SAVED_KEY);
@@ -280,7 +306,7 @@ async function run() {
       imageNote = "화면 캡처 1장";
     }
 
-    showStatus("AI가 정리하는 중…");
+    showStatus("AI가 정리하는 중… 끝날 때까지 이 창을 닫지 마세요.");
     const prompt = await (await fetch(chrome.runtime.getURL("prompt.md"))).text();
     const postedAt = MAGAMI.pickPostedAt(page.posted, MAGAMI.todayKst());
     const header = [page.title, ...page.headings.filter((h) => h !== page.title)].join("\n");
@@ -290,7 +316,7 @@ async function run() {
       today: MAGAMI.todayKst(),
     });
     const raw = await callGemini({ apiKey, model, prompt, message, images });
-    currentNotice = await MAGAMI.makeNotice(MAGAMI.parseResponse(raw), {
+    const notice = await MAGAMI.makeNotice(MAGAMI.parseResponse(raw), {
       url: page.url,
       channel: channelOf(page.url),
       postedAt,
@@ -298,12 +324,9 @@ async function run() {
     });
 
     showStatus("");
-    fillForm(currentNotice);
-    refreshLinks();
-    $("r-source").textContent =
-      `본문 찾기: ${page.method === "readability" ? "Readability" : "페이지 구조"}` +
-      (imageNote ? ` · ${imageNote}` : "") + ` · 모델: ${model}`;
-    form.hidden = false;
+    showResult(notice, `본문 찾기: ${page.method === "readability" ? "Readability" : "페이지 구조"}` +
+      (imageNote ? ` · ${imageNote}` : "") + ` · 모델: ${model}`);
+    await saveDraft();
   } catch (err) {
     showStatus(err.message || String(err), true);
   } finally {
@@ -320,7 +343,7 @@ function download(name, data) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-form.addEventListener("input", refreshLinks);
+form.addEventListener("input", () => { refreshLinks(); saveDraft(); });
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentNotice) return;
@@ -359,3 +382,4 @@ $("open-options").addEventListener("click", (e) => {
 });
 
 loadSaved().then(saveList);
+restoreDraft();
