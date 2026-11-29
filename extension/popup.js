@@ -1,12 +1,13 @@
 // 팝업: 사용자가 버튼을 누를 때만 지금 탭 하나를 읽고 Gemini로 정리한다.
 // 공지 목록을 돌거나 다른 페이지를 열거나 새로 내려받는 기능은 없다 (docs/collection-policy.md).
 //
-// 흐름 (설예인 교수님 11/10 제안과 같은 순서)
+// 흐름 (docs/decisions.md D2와 같은 순서)
 //   ① 사용자가 공지를 연다 → ② 버튼 → ③ 제목·본문·주소(+포스터)를 읽어 추출
 //   → ④ 사용자가 결과를 확인·수정하고 저장 → 내 마감 목록 · 구글 캘린더 · JSON
 
 const DEFAULT_MODEL = "gemini-2.5-flash";
 const MAX_TEXT = 15000;   // AI에 보낼 본문 최대 글자 수
+const AI_TIMEOUT = 60000; // AI 응답을 기다리는 시간 (밀리초)
 const MAX_IMAGES = 3;     // AI에 보낼 포스터 이미지 최대 장수
 const SAVED_KEY = "savedNotices";
 const DRAFT_KEY = "draft"; // 확인 중인 결과 1건. 창이 닫혀도 남고, 브라우저를 끄면 사라진다
@@ -116,9 +117,19 @@ async function getSettings() {
   return { apiKey: apiKey.trim(), model: model.trim() || DEFAULT_MODEL };
 }
 
+async function fetchWithTimeout(url, options) {
+  try {
+    return await fetch(url, { ...options, signal: AbortSignal.timeout(AI_TIMEOUT) });
+  } catch (e) {
+    throw new Error(e.name === "TimeoutError"
+      ? "AI 응답이 너무 늦어 멈췄습니다. 잠시 뒤 다시 눌러 주세요."
+      : "Gemini에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+  }
+}
+
 async function callGemini({ apiKey, model, prompt, message, images }) {
   const parts = [{ text: message }, ...images.map((img) => ({ inlineData: img }))];
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: "POST",
@@ -133,7 +144,7 @@ async function callGemini({ apiKey, model, prompt, message, images }) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const reason = data.error?.message || res.statusText;
-    throw new Error(`Gemini 호출 실패 (${res.status}): ${reason}`);
+    throw new Error(MAGAMI.geminiError(res.status, reason));
   }
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("");
   if (!text) throw new Error("Gemini가 빈 응답을 보냈습니다.");

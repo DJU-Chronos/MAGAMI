@@ -22,11 +22,6 @@ class ExtensionFilesTest(unittest.TestCase):
         self.assertNotIn("content_scripts", manifest)
         self.assertNotIn("tabs", manifest["permissions"])
 
-    def test_draft_is_kept_only_in_session(self):
-        popup = (ROOT / "extension" / "popup.js").read_text(encoding="utf-8")
-        self.assertIn("chrome.storage.session.set({ [DRAFT_KEY]", popup)
-        self.assertNotIn("chrome.storage.local.set({ [DRAFT_KEY]", popup)
-
     def test_vendor_readability_has_license(self):
         vendor = ROOT / "extension" / "vendor"
         source = (vendor / "Readability.js").read_text(encoding="utf-8")
@@ -34,6 +29,11 @@ class ExtensionFilesTest(unittest.TestCase):
         self.assertTrue((vendor / "Readability.LICENSE.md").exists())
         oss = (ROOT / "docs" / "oss-license-check.md").read_text(encoding="utf-8")
         self.assertIn("Mozilla Readability", oss)
+
+    def test_draft_is_kept_only_in_session(self):
+        popup = (ROOT / "extension" / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("chrome.storage.session.set({ [DRAFT_KEY]", popup)
+        self.assertNotIn("chrome.storage.local.set({ [DRAFT_KEY]", popup)
 
     def test_popup_loads_scripts_in_order(self):
         html = (ROOT / "extension" / "popup.html").read_text(encoding="utf-8")

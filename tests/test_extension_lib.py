@@ -46,6 +46,17 @@ class LibTest(unittest.TestCase):
         raw = '```json\n{"is_notice": true, "title": " 모집 ", "apply_end": "2026.12.5", "deadline": null, "deadline_time": "24:00"}\n```'
         self.assertEqual(run_js(f"MAGAMI.parseResponse({json.dumps(raw)})"), extract.parse_response(raw))
 
+    def test_gemini_error_is_korean(self):
+        for status, reason, expected in (
+            (400, "API key not valid. Please pass a valid API key.", "API 키를 확인"),
+            (404, "model not found", "모델 이름을 확인"),
+            (429, "quota", "사용량 한도"),
+            (503, "overloaded", "서버가 바쁩니다"),
+            (400, "bad request", "Gemini 호출 실패 (400: bad request)"),
+        ):
+            with self.subTest(status=status, reason=reason):
+                self.assertIn(expected, run_js(f"MAGAMI.geminiError({status}, {json.dumps(reason)})"))
+
     def test_pick_posted_at(self):
         for candidates, expected in (
             (["2026. 11. 20", "2026-11-01"], "2026-11-20"),

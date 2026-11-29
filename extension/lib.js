@@ -104,6 +104,17 @@ const MAGAMI = (() => {
     return "web_" + (await sha1Hex(url)).slice(0, 10);
   }
 
+  // Gemini 오류를 사용자가 할 일로 바꿔 준다 (원래 오류도 함께)
+  function geminiError(status, reason) {
+    const badKey = /API key/i.test(reason);
+    const help = badKey || status === 401 || status === 403 ? "API 키를 확인해 주세요 (설정)"
+      : status === 404 ? "모델 이름을 확인해 주세요 (설정의 모델 칸을 비우면 기본 모델)"
+      : status === 429 ? "사용량 한도를 넘었습니다. 잠시 뒤 다시 눌러 주세요"
+      : status >= 500 ? "Gemini 서버가 바쁩니다. 잠시 뒤 다시 눌러 주세요"
+      : "Gemini 호출 실패";
+    return `${help} (${status}: ${reason})`;
+  }
+
   // 게시일 후보(앞쪽 우선) 중 처음으로 날짜로 읽히고 오늘보다 늦지 않은 것. 시각이 있으면 한국 날짜로 바꾼다
   function pickPostedAt(candidates, today) {
     for (const value of candidates || []) {
@@ -225,6 +236,6 @@ const MAGAMI = (() => {
   return {
     AI_FIELDS, SCHEMA_ORDER, normalizeDate, normalizeTime, parseResponse,
     makeId, isInstagram, instagramCode, makeNotice, buildUserMessage, calendarUrl, nowKst, todayKst,
-    applyEdits, pickPostedAt, upsertSaved, sortSaved, daysLeft,
+    applyEdits, geminiError, pickPostedAt, upsertSaved, sortSaved, daysLeft,
   };
 })();
