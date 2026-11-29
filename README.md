@@ -116,6 +116,8 @@ MAGAMI/
 
 ## 11. 빠른 실행 (개발자용)
 
+> Python은 **3.12**를 권장한다 (자동 테스트와 같은 버전).
+
 ```bash
 git clone https://github.com/DJU-Chronos/MAGAMI.git
 cd MAGAMI

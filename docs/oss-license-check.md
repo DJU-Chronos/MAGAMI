@@ -1,7 +1,7 @@
 # OSS 라이선스 점검표
 
 > 새 오픈소스를 추가할 때는 팀 회의에서 필요성과 라이선스를 확인한 뒤 이 표에 기록합니다.
-> 버전은 `requirements.txt`와 같습니다 (2026-11-27 고정).
+> 버전은 `requirements.txt`와 같습니다 (2026-11-27 고정, PyYAML은 2026-11-29 갱신).
 
 | OSS명 | 버전 | 출처 | 라이선스 | 사용 목적 | 공개 가능 여부 |
 |---|---|---|---|---|---|
@@ -13,7 +13,7 @@
 | Google Gen AI SDK (google-genai) | 2.30.1 | https://github.com/googleapis/python-genai | Apache-2.0 | Gemini API 호출 | 가능 |
 | python-dotenv | 1.2.3 | https://github.com/theskumar/python-dotenv | BSD-3-Clause | `.env`에서 API 키 읽기 | 가능 |
 | Mozilla Readability | 0.6.0 | https://github.com/mozilla/readability | Apache-2.0 | 크롬 확장에서 공지 본문 추출 (`extension/vendor/`) | 가능 |
-| PyYAML | 6.0.3 | https://github.com/yaml/pyyaml | MIT | 채널 목록 파일 읽기 | 가능 |
+| PyYAML | 6.0.4 | https://github.com/yaml/pyyaml | MIT | 채널 목록 파일 읽기 | 가능 |
 
 ## 외부 서비스 이용 조건
 
