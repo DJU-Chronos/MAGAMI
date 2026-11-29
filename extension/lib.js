@@ -78,16 +78,57 @@ const MAGAMI = (() => {
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
+  function isInstagram(url) {
+    const host = new URL(url).hostname;
+    return host === "instagram.com" || host.endsWith(".instagram.com");
+  }
+
+  // 인스타그램 게시물 번호. 주소는 /p/번호/ 와 /계정/p/번호/ 두 가지. 게시물이 아니면 null
+  function instagramCode(url) {
+    if (!isInstagram(url)) return null;
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    for (const i of [0, 1]) {
+      if (["p", "reel", "reels", "tv"].includes(parts[i]) && parts[i + 1]) return parts[i + 1];
+    }
+    return null;
+  }
+
   async function makeId(url) {
     if (!url) return "unknown_" + Date.now();
     const u = new URL(url);
     const parts = u.pathname.split("/").filter(Boolean);
-    if (u.hostname.includes("instagram.com") && parts.length >= 2 && ["p", "reel"].includes(parts[0])) {
-      return `instagram_${parts[1]}`;
-    }
+    const post = instagramCode(url);
+    if (post) return `instagram_${post}`;
     const ntt = u.searchParams.get("nttSn");
     if (ntt) return `homepage_${parts[0] || "main"}_${ntt}`;
     return "web_" + (await sha1Hex(url)).slice(0, 10);
+  }
+
+  // Gemini 오류를 사용자가 할 일로 바꿔 준다 (원래 오류도 함께)
+  function geminiError(status, reason) {
+    const badKey = /API key/i.test(reason);
+    const help = badKey || status === 401 || status === 403 ? "API 키를 확인해 주세요 (설정)"
+      : status === 404 ? "모델 이름을 확인해 주세요 (설정의 모델 칸을 비우면 기본 모델)"
+      : status === 429 ? "사용량 한도를 넘었습니다. 잠시 뒤 다시 눌러 주세요"
+      : status >= 500 ? "Gemini 서버가 바쁩니다. 잠시 뒤 다시 눌러 주세요"
+      : "Gemini 호출 실패";
+    return `${help} (${status}: ${reason})`;
+  }
+
+  // 게시일 후보(앞쪽 우선) 중 처음으로 날짜로 읽히고 오늘보다 늦지 않은 것. 시각이 있으면 한국 날짜로 바꾼다
+  function pickPostedAt(candidates, today) {
+    for (const value of candidates || []) {
+      if (!value) continue;
+      const text = String(value).trim();
+      let day = normalizeDate(text);
+      if (!day && /^\d{4}-\d{2}-\d{2}T/.test(text)) {
+        const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(text);
+        const dt = new Date(text);
+        day = !hasZone ? normalizeDate(text.slice(0, 10)) : Number.isNaN(dt.getTime()) ? null : todayKst(dt);
+      }
+      if (day && day <= today) return day;
+    }
+    return null;
   }
 
   // 한국 시간 기준 ISO 문자열 (예: 2026-11-27T09:00:00+09:00)
@@ -164,7 +205,7 @@ const MAGAMI = (() => {
   // 사용자가 결과 카드에서 고친 값을 반영한다. 빈칸은 null, 날짜·시각은 형식을 다시 맞춘다.
   const EDITABLE = {
     title: cleanText, target: cleanText, how_to_apply: cleanText,
-    apply_start: normalizeDate, apply_end: normalizeDate, deadline: normalizeDate,
+    apply_start: normalizeDate, apply_end: normalizeDate, deadline: normalizeDate, posted_at: normalizeDate,
     deadline_time: normalizeTime,
   };
   function applyEdits(notice, edits) {
@@ -194,7 +235,7 @@ const MAGAMI = (() => {
 
   return {
     AI_FIELDS, SCHEMA_ORDER, normalizeDate, normalizeTime, parseResponse,
-    makeId, makeNotice, buildUserMessage, calendarUrl, nowKst, todayKst,
-    applyEdits, upsertSaved, sortSaved, daysLeft,
+    makeId, isInstagram, instagramCode, makeNotice, buildUserMessage, calendarUrl, nowKst, todayKst,
+    applyEdits, geminiError, pickPostedAt, upsertSaved, sortSaved, daysLeft,
   };
 })();

@@ -1,14 +1,16 @@
 // 팝업: 사용자가 버튼을 누를 때만 지금 탭 하나를 읽고 Gemini로 정리한다.
 // 공지 목록을 돌거나 다른 페이지를 열거나 새로 내려받는 기능은 없다 (docs/collection-policy.md).
 //
-// 흐름 (설예인 교수님 11/10 제안과 같은 순서)
+// 흐름 (docs/decisions.md D2와 같은 순서)
 //   ① 사용자가 공지를 연다 → ② 버튼 → ③ 제목·본문·주소(+포스터)를 읽어 추출
 //   → ④ 사용자가 결과를 확인·수정하고 저장 → 내 마감 목록 · 구글 캘린더 · JSON
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_TEXT = 15000;   // AI에 보낼 본문 최대 글자 수
+const AI_TIMEOUT = 60000; // AI 응답을 기다리는 시간 (밀리초)
 const MAX_IMAGES = 3;     // AI에 보낼 포스터 이미지 최대 장수
 const SAVED_KEY = "savedNotices";
+const DRAFT_KEY = "draft"; // 확인 중인 결과 1건. 창이 닫혀도 남고, 브라우저를 끄면 사라진다
 
 const $ = (id) => document.getElementById(id);
 const form = $("result");
@@ -23,7 +25,7 @@ function showStatus(message, isError = false) {
 
 // ---------------------------------------------------------------- 웹페이지 안에서 실행되는 함수
 // 사용자가 이미 연 페이지만 읽는다. 아무것도 새로 내려받지 않고 저장하지 않는다.
-function readCurrentPage(maxText, maxImages, withImages) {
+function readCurrentPage(maxText, maxImages, withImages, instaCode) {
   const clean = (s) => String(s || "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   let title = document.title;
   let text = "";
@@ -57,12 +59,23 @@ function readCurrentPage(maxText, maxImages, withImages) {
   }
 
   // 3) 포스터: 이미 화면에 불러온 큰 이미지를 캔버스로 옮겨 담는다 (새 요청 없음)
+  // 인스타그램은 같은 화면에 다른 게시물 사진도 있으므로, 연 게시물(창 또는 본문) 안에서 다른 게시물로 가는 링크의 사진은 뺀다
+  const isPost = (path) => /^\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/[^/]+/.test(path);
+  const postRoot = instaCode
+    ? [...document.querySelectorAll('[role="dialog"]')].find((d) => d.querySelector("time")) || document.querySelector("main") || document
+    : document;
+  const isOtherPost = (img) => {
+    const a = instaCode && img.closest("a[href]");
+    if (!a) return false;
+    const path = new URL(a.href).pathname;
+    return isPost(path) && !path.split("/").includes(instaCode);
+  };
   const images = [];
   let skipped = 0;
   if (withImages) {
-    const candidates = [...document.images]
+    const candidates = [...postRoot.querySelectorAll("img")]
       .filter((img) => img.complete && img.naturalWidth >= 300 && img.naturalHeight >= 300)
-      .filter((img) => !img.closest("header, nav, footer, aside"))
+      .filter((img) => !img.closest("header, nav, footer, aside") && !isOtherPost(img))
       .sort((a, b) => b.naturalWidth * b.naturalHeight - a.naturalWidth * a.naturalHeight);
     for (const img of candidates) {
       if (images.length >= maxImages) break;
@@ -86,7 +99,16 @@ function readCurrentPage(maxText, maxImages, withImages) {
     .filter((t) => t.length >= 5 && t.length <= 150)
     .slice(0, 5);
 
-  return { title, headings, url: location.href, text: clean(text).slice(0, maxText), method, images, skipped };
+  // 게시일 후보: ① 화면의 '작성일 2026.11.20' ② 페이지 정보 ③ 날짜 태그(인스타그램은 연 게시물의 첫 번째, 그 밖에는 하나뿐일 때만)
+  const label = /(?:작성|등록|게시)(?:일자|일시|일)\s*[:：]?\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/.exec(document.body.innerText);
+  const times = [...postRoot.querySelectorAll("time[datetime]")].map((t) => t.getAttribute("datetime"));
+  const posted = instaCode ? [times[0]] : [
+    label && label[1],
+    document.querySelector('meta[property="article:published_time"]')?.content,
+    times.length === 1 ? times[0] : null,
+  ];
+
+  return { title, headings, url: location.href, text: clean(text).slice(0, maxText), method, images, skipped, posted };
 }
 
 // ---------------------------------------------------------------- 설정 · AI 호출
@@ -95,9 +117,19 @@ async function getSettings() {
   return { apiKey: apiKey.trim(), model: model.trim() || DEFAULT_MODEL };
 }
 
+async function fetchWithTimeout(url, options) {
+  try {
+    return await fetch(url, { ...options, signal: AbortSignal.timeout(AI_TIMEOUT) });
+  } catch (e) {
+    throw new Error(e.name === "TimeoutError"
+      ? "AI 응답이 너무 늦어 멈췄습니다. 잠시 뒤 다시 눌러 주세요."
+      : "Gemini에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+  }
+}
+
 async function callGemini({ apiKey, model, prompt, message, images }) {
   const parts = [{ text: message }, ...images.map((img) => ({ inlineData: img }))];
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: "POST",
@@ -112,7 +144,7 @@ async function callGemini({ apiKey, model, prompt, message, images }) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const reason = data.error?.message || res.statusText;
-    throw new Error(`Gemini 호출 실패 (${res.status}): ${reason}`);
+    throw new Error(MAGAMI.geminiError(res.status, reason));
   }
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("");
   if (!text) throw new Error("Gemini가 빈 응답을 보냈습니다.");
@@ -130,12 +162,13 @@ function channelOf(url) {
 }
 
 // ---------------------------------------------------------------- 결과 확인·수정
-const FIELDS = ["title", "deadline", "deadline_time", "apply_start", "apply_end", "target", "how_to_apply"];
+const FIELDS = ["title", "deadline", "deadline_time", "apply_start", "apply_end", "posted_at", "target", "how_to_apply"];
 
 function fillForm(notice) {
   for (const key of FIELDS) form.elements[key].value = notice[key] || "";
   $("r-url").href = notice.url;
   $("not-notice").hidden = notice.is_notice;
+  $("no-posted").hidden = Boolean(notice.posted_at);
 }
 
 function readForm() {
@@ -155,6 +188,31 @@ function refreshLinks() {
     cal.classList.add("disabled");
     cal.title = "마감일을 넣어야 캘린더에 추가할 수 있습니다";
   }
+}
+
+// ---------------------------------------------------------------- 확인 중인 결과 (창이 닫혀도 유지)
+async function saveDraft() {
+  if (!currentNotice) return;
+  await chrome.storage.session.set({ [DRAFT_KEY]: { notice: currentNotice, source: $("r-source").textContent } });
+}
+
+function showResult(notice, source) {
+  currentNotice = notice;
+  fillForm(notice);
+  refreshLinks();
+  $("r-source").textContent = source;
+  form.hidden = false;
+}
+
+// 같은 공지 탭에서 다시 열었을 때만 이어서 보여 준다
+async function restoreDraft() {
+  const { [DRAFT_KEY]: draft } = await chrome.storage.session.get(DRAFT_KEY);
+  if (!draft) return;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !/^https?:/.test(tab.url || "") || currentNotice || $("run").disabled) return;
+  if ((await MAGAMI.makeId(tab.url)) !== draft.notice.id || $("run").disabled) return;
+  showResult(draft.notice, draft.source);
+  showStatus("아까 정리한 결과입니다. 이어서 확인하세요.");
 }
 
 // ---------------------------------------------------------------- 내 마감 목록
@@ -236,13 +294,18 @@ async function run() {
       return;
     }
 
+    if (MAGAMI.isInstagram(tab.url) && !MAGAMI.instagramCode(tab.url)) {
+      showStatus("인스타그램은 게시물 하나를 연 뒤 눌러 주세요.", true);
+      return;
+    }
+
     showStatus("공지를 읽는 중…");
     const withImages = $("with-images").checked;
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["vendor/Readability.js"] });
     const [{ result: page }] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: readCurrentPage,
-      args: [MAX_TEXT, MAX_IMAGES, withImages],
+      args: [MAX_TEXT, MAX_IMAGES, withImages, MAGAMI.instagramCode(tab.url)],
     });
 
     let images = page.images.map((data) => ({ mimeType: "image/jpeg", data }));
@@ -254,27 +317,27 @@ async function run() {
       imageNote = "화면 캡처 1장";
     }
 
-    showStatus("AI가 정리하는 중…");
+    showStatus("AI가 정리하는 중… 끝날 때까지 이 창을 닫지 마세요.");
     const prompt = await (await fetch(chrome.runtime.getURL("prompt.md"))).text();
+    const postedAt = MAGAMI.pickPostedAt(page.posted, MAGAMI.todayKst());
     const header = [page.title, ...page.headings.filter((h) => h !== page.title)].join("\n");
     const message = MAGAMI.buildUserMessage(`${header}\n\n${page.text}`, {
       url: page.url,
+      postedAt,
       today: MAGAMI.todayKst(),
     });
     const raw = await callGemini({ apiKey, model, prompt, message, images });
-    currentNotice = await MAGAMI.makeNotice(MAGAMI.parseResponse(raw), {
+    const notice = await MAGAMI.makeNotice(MAGAMI.parseResponse(raw), {
       url: page.url,
       channel: channelOf(page.url),
+      postedAt,
       source: "extension",
     });
 
     showStatus("");
-    fillForm(currentNotice);
-    refreshLinks();
-    $("r-source").textContent =
-      `본문 찾기: ${page.method === "readability" ? "Readability" : "페이지 구조"}` +
-      (imageNote ? ` · ${imageNote}` : "") + ` · 모델: ${model}`;
-    form.hidden = false;
+    showResult(notice, `본문 찾기: ${page.method === "readability" ? "Readability" : "페이지 구조"}` +
+      (imageNote ? ` · ${imageNote}` : "") + ` · 모델: ${model}`);
+    await saveDraft();
   } catch (err) {
     showStatus(err.message || String(err), true);
   } finally {
@@ -291,7 +354,7 @@ function download(name, data) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-form.addEventListener("input", refreshLinks);
+form.addEventListener("input", () => { refreshLinks(); saveDraft(); });
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentNotice) return;
@@ -330,3 +393,4 @@ $("open-options").addEventListener("click", (e) => {
 });
 
 loadSaved().then(saveList);
+restoreDraft();

@@ -70,7 +70,12 @@ class MakeIdTest(unittest.TestCase):
         self.assertEqual(ex.make_id(url), "homepage_sw_12345")
 
     def test_instagram(self):
-        self.assertEqual(ex.make_id("https://www.instagram.com/p/ABC123/"), "instagram_ABC123")
+        for path in ("p/ABC123/", "daejeon_univ/p/ABC123/", "daejeon_univ/reel/ABC123/", "reels/ABC123/", "p/ABC123/?img_index=2"):
+            with self.subTest(path=path):
+                self.assertEqual(ex.make_id(f"https://www.instagram.com/{path}"), "instagram_ABC123")
+        for url in ("https://www.instagram.com/daejeon_univ/", "https://www.instagram.com/p/", "https://notinstagram.com/p/ABC123/"):
+            with self.subTest(url=url):
+                self.assertTrue(ex.make_id(url).startswith("web_"))
 
     def test_other_is_stable(self):
         url = "https://example.com/notice/1"
