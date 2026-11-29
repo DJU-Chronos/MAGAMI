@@ -49,6 +49,8 @@ Secrets가 없으면 알림만 건너뛰고 수집·저장은 그대로 합니�
 
 ## 내 컴퓨터에서 실행
 
+> Python은 **3.12**를 권장합니다 (자동 테스트와 같은 버전).
+
 ```bash
 pip install -r requirements.txt
 pip install -e .
