@@ -56,6 +56,50 @@ def parse_upload(raw: bytes) -> list[dict]:
     return notices
 
 
+def load_channels() -> list[dict]:
+    """config/channels.yaml의 채널 목록. 읽을 수 없으면 빈 목록 (이름만 덜 예쁘게 보인다)."""
+    from magami import daily
+
+    try:
+        return daily.load_channels()
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def channel_name(url: str | None, channels: list[dict]) -> str | None:
+    """원문 링크로 채널 이름을 찾는다. 모르는 사이트면 주소의 사이트 부분, 링크가 없으면 None."""
+    host, first = site_of(url)
+    if not host:
+        return None
+    for c in channels:
+        if site_of(c.get("url")) == (host, first):
+            return c.get("name") or host
+    if (host == "instagram.com" or host.endswith(".instagram.com")) and first not in ("", "p", "reel", "reels", "tv"):
+        return f"@{first}"
+    return host
+
+
+def site_of(url: str | None) -> tuple[str, str]:
+    """링크의 (사이트, 경로 첫 칸). 예: https://www.dju.ac.kr/sw/main.do → ('www.dju.ac.kr', 'sw')"""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url or "")
+    parts = [p for p in parsed.path.split("/") if p]
+    return parsed.netloc.lower(), parts[0] if parts else ""
+
+
+def name_channels(notices: list[dict], channels: list[dict]) -> list[dict]:
+    """채널이 비었거나 주소로 적힌 공지(크롬 확장: 'www.dju.ac.kr/sw')에 채널 이름을 넣는다."""
+    result = []
+    for n in notices:
+        host, first = site_of(n.get("url"))
+        name = channel_name(n.get("url"), channels)
+        if name and (n.get("channel") or "") in ("", host, f"{host}/{first}"):
+            n = {**n, "channel": name}
+        result.append(n)
+    return result
+
+
 def combine(base: list[dict], uploads: list[list[dict]]) -> list[dict]:
     """목록과 업로드한 파일들을 id 기준으로 합친다.
 
@@ -207,7 +251,7 @@ def main() -> None:
             uploads.append(parse_upload(f.getvalue()))
         except ValueError as exc:
             st.warning(f"{f.name}: {exc} — 이 파일은 건너뜁니다.")
-    notices = combine(base, uploads)
+    notices = name_channels(combine(base, uploads), load_channels())
     if uploads:
         st.success(f"확장 JSON {len(uploads)}개 ({sum(len(u) for u in uploads)}건)를 목록에 합쳤습니다.")
         save_path = Path(local_path) if source == SOURCE_LOCAL else DEFAULT_LOCAL

@@ -50,6 +50,42 @@ class ParseUploadTest(unittest.TestCase):
                 app.parse_upload(raw)
 
 
+class ChannelNameTest(unittest.TestCase):
+    CHANNELS = [
+        {"name": "SW중심대학사업단", "url": "https://www.dju.ac.kr/sw/main.do"},
+        {"name": "HRD사업단", "url": "https://www.dju.ac.kr/hrd/main.do"},
+    ]
+
+    def test_extension_channel_becomes_site_name(self):
+        base = [notice("a")]
+        upload = [notice("a", source="extension", channel="www.dju.ac.kr/sw", deadline="2026-12-05")]
+        merged = app.name_channels(app.combine(base, [upload]), self.CHANNELS)
+        self.assertEqual(merged[0]["channel"], "SW중심대학사업단")
+        self.assertEqual(merged[0]["deadline"], "2026-12-05")
+
+    def test_works_without_collected_notice(self):
+        upload = notice("x", channel="www.dju.ac.kr/sw")
+        self.assertEqual(app.name_channels([upload], self.CHANNELS)[0]["channel"], "SW중심대학사업단")
+        self.assertEqual(upload["channel"], "www.dju.ac.kr/sw")  # 원래 값은 바꾸지 않는다
+
+    def test_real_names_are_kept(self):
+        self.assertEqual(app.name_channels([notice("x", channel="내가 정한 이름")], self.CHANNELS)[0]["channel"], "내가 정한 이름")
+
+    def test_other_sites(self):
+        for url, expected in (
+            ("https://www.instagram.com/daejeon_univ/p/ABC/", "@daejeon_univ"),
+            ("https://www.instagram.com/p/ABC/", "www.instagram.com"),
+            ("https://notinstagram.com/who/p/ABC/", "notinstagram.com"),
+            ("https://www.dju.ac.kr/other/x.do", "www.dju.ac.kr"),
+            (None, None),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(app.channel_name(url, self.CHANNELS), expected)
+
+    def test_repo_channels_are_loaded(self):
+        self.assertIn("SW중심대학사업단", [c["name"] for c in app.load_channels()])
+
+
 class CombineTest(unittest.TestCase):
     def test_upload_fills_deadline_and_keeps_base_fields(self):
         base = [notice("a", posted_at="2026-11-20"), notice("b")]
