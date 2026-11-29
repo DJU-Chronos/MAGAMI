@@ -63,9 +63,10 @@ def run(store_path: Path, *, dry_run: bool = False, collect=None, channels=None)
             print(f"  NEW {n.get('channel')} | {n.get('title')} | {n.get('url')}")
         return 0
 
-    store.save(store_path, merged)
+    # 메일을 먼저 보낸다. 실패하면 저장하지 않아서 다음 실행 때 같은 공지를 다시 알린다
     if notify.send(new):
         print("새 공지 이메일을 보냈습니다.")
+    store.save(store_path, merged)
     # 모든 채널이 실패했을 때만 실패로 끝내서 Actions에 빨간 표시가 나게 한다
     return 1 if errors and len(errors) == len(channels) else 0
 
@@ -76,6 +77,12 @@ def main(argv=None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="저장·알림 없이 결과만 출력")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(REPO_ROOT / ".env")  # 이미 있는 환경 변수(GitHub Secrets)는 덮어쓰지 않는다
+    except ImportError:
+        pass
     return run(Path(args.store), dry_run=args.dry_run)
 
 
