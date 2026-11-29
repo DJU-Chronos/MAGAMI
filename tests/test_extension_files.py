@@ -1,6 +1,7 @@
 """크롬 확장 파일 점검: 프롬프트가 공통 프롬프트와 같은지, 권한이 약속한 범위인지."""
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -21,6 +22,17 @@ class ExtensionFilesTest(unittest.TestCase):
         self.assertEqual(manifest["host_permissions"], ["https://generativelanguage.googleapis.com/*"])
         self.assertNotIn("content_scripts", manifest)
         self.assertNotIn("tabs", manifest["permissions"])
+
+    def test_default_model_matches_python(self):
+        # 확장·설정 화면·안내 파일의 기본 모델이 src/magami/extract.py와 같아야 한다
+        source = (ROOT / "src" / "magami" / "extract.py").read_text(encoding="utf-8")
+        model = re.search(r'^DEFAULT_MODEL = "([^"]+)"', source, re.M).group(1)
+        popup = (ROOT / "extension" / "popup.js").read_text(encoding="utf-8")
+        options = (ROOT / "extension" / "options.html").read_text(encoding="utf-8")
+        env = (ROOT / ".env.example").read_text(encoding="utf-8")
+        self.assertIn(f'const DEFAULT_MODEL = "{model}";', popup)
+        self.assertIn(f'placeholder="{model}"', options)
+        self.assertIn(f"(비우면 {model})", env)
 
     def test_vendor_readability_has_license(self):
         vendor = ROOT / "extension" / "vendor"

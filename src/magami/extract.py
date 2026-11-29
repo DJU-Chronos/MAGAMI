@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROMPT_PATH = REPO_ROOT / "prompts" / "extract_notice.md"
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 KST = timezone(timedelta(hours=9))
 
 # AI가 채우는 항목 (나머지 항목은 이 모듈이 채운다)

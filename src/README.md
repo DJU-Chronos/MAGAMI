@@ -23,7 +23,7 @@ pip install -e .
 python -m magami.extract --text-file data/raw/공지.txt --url https://... --posted-at 2026-11-20
 ```
 
-`.env`에 `GEMINI_API_KEY`가 있어야 한다. 모델은 `GEMINI_MODEL`로 바꿀 수 있다 (기본 `gemini-2.5-flash`).
+`.env`에 `GEMINI_API_KEY`가 있어야 한다. 모델은 `GEMINI_MODEL`로 바꿀 수 있다 (기본 `gemini-3.5-flash-lite`).
 
 ### 메인 공지 칸 수집기 (`magami/collect_homepage.py`)
 
