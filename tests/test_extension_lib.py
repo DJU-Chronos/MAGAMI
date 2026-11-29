@@ -46,6 +46,24 @@ class LibTest(unittest.TestCase):
         raw = '```json\n{"is_notice": true, "title": " 모집 ", "apply_end": "2026.12.5", "deadline": null, "deadline_time": "24:00"}\n```'
         self.assertEqual(run_js(f"MAGAMI.parseResponse({json.dumps(raw)})"), extract.parse_response(raw))
 
+    def test_pick_posted_at(self):
+        for candidates, expected in (
+            (["2026. 11. 20", "2026-11-01"], "2026-11-20"),
+            (["2026-11-27T15:30:00.000Z"], "2026-11-28"),  # 한국 시간
+            (["2026-11-27T23:30:00"], "2026-11-27"),
+            (["2027-01-01", None, "2026-11-01"], "2026-11-01"),  # 오늘보다 늦은 날짜는 게시일이 아님
+            (["어제", "2026-99-99T00:00:00Z"], None),
+            ([], None),
+        ):
+            with self.subTest(candidates=candidates):
+                self.assertEqual(run_js(f"MAGAMI.pickPostedAt({json.dumps(candidates)}, '2026-11-29')"), expected)
+
+    def test_posted_at_is_sent_and_editable(self):
+        message = run_js("MAGAMI.buildUserMessage('본문', {url: 'https://x', postedAt: '2026-11-20', today: '2026-11-29'})")
+        self.assertEqual(message, extract.build_user_message("본문", url="https://x", posted_at="2026-11-20", today="2026-11-29"))
+        edited = run_js("MAGAMI.applyEdits({posted_at: '2026-11-20', deadline: null}, {posted_at: ''})")
+        self.assertIsNone(edited["posted_at"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -104,6 +104,22 @@ const MAGAMI = (() => {
     return "web_" + (await sha1Hex(url)).slice(0, 10);
   }
 
+  // 게시일 후보(앞쪽 우선) 중 처음으로 날짜로 읽히고 오늘보다 늦지 않은 것. 시각이 있으면 한국 날짜로 바꾼다
+  function pickPostedAt(candidates, today) {
+    for (const value of candidates || []) {
+      if (!value) continue;
+      const text = String(value).trim();
+      let day = normalizeDate(text);
+      if (!day && /^\d{4}-\d{2}-\d{2}T/.test(text)) {
+        const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(text);
+        const dt = new Date(text);
+        day = !hasZone ? normalizeDate(text.slice(0, 10)) : Number.isNaN(dt.getTime()) ? null : todayKst(dt);
+      }
+      if (day && day <= today) return day;
+    }
+    return null;
+  }
+
   // 한국 시간 기준 ISO 문자열 (예: 2026-11-27T09:00:00+09:00)
   function nowKst(date = new Date()) {
     const k = new Date(date.getTime() + 9 * 3600 * 1000);
@@ -178,7 +194,7 @@ const MAGAMI = (() => {
   // 사용자가 결과 카드에서 고친 값을 반영한다. 빈칸은 null, 날짜·시각은 형식을 다시 맞춘다.
   const EDITABLE = {
     title: cleanText, target: cleanText, how_to_apply: cleanText,
-    apply_start: normalizeDate, apply_end: normalizeDate, deadline: normalizeDate,
+    apply_start: normalizeDate, apply_end: normalizeDate, deadline: normalizeDate, posted_at: normalizeDate,
     deadline_time: normalizeTime,
   };
   function applyEdits(notice, edits) {
@@ -209,6 +225,6 @@ const MAGAMI = (() => {
   return {
     AI_FIELDS, SCHEMA_ORDER, normalizeDate, normalizeTime, parseResponse,
     makeId, isInstagram, instagramCode, makeNotice, buildUserMessage, calendarUrl, nowKst, todayKst,
-    applyEdits, upsertSaved, sortSaved, daysLeft,
+    applyEdits, pickPostedAt, upsertSaved, sortSaved, daysLeft,
   };
 })();

@@ -97,7 +97,16 @@ function readCurrentPage(maxText, maxImages, withImages, instaCode) {
     .filter((t) => t.length >= 5 && t.length <= 150)
     .slice(0, 5);
 
-  return { title, headings, url: location.href, text: clean(text).slice(0, maxText), method, images, skipped };
+  // 게시일 후보: ① 화면의 '작성일 2026.11.20' ② 페이지 정보 ③ 날짜 태그(인스타그램은 연 게시물의 첫 번째, 그 밖에는 하나뿐일 때만)
+  const label = /(?:작성|등록|게시)(?:일자|일시|일)\s*[:：]?\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/.exec(document.body.innerText);
+  const times = [...postRoot.querySelectorAll("time[datetime]")].map((t) => t.getAttribute("datetime"));
+  const posted = instaCode ? [times[0]] : [
+    label && label[1],
+    document.querySelector('meta[property="article:published_time"]')?.content,
+    times.length === 1 ? times[0] : null,
+  ];
+
+  return { title, headings, url: location.href, text: clean(text).slice(0, maxText), method, images, skipped, posted };
 }
 
 // ---------------------------------------------------------------- 설정 · AI 호출
@@ -141,12 +150,13 @@ function channelOf(url) {
 }
 
 // ---------------------------------------------------------------- 결과 확인·수정
-const FIELDS = ["title", "deadline", "deadline_time", "apply_start", "apply_end", "target", "how_to_apply"];
+const FIELDS = ["title", "deadline", "deadline_time", "apply_start", "apply_end", "posted_at", "target", "how_to_apply"];
 
 function fillForm(notice) {
   for (const key of FIELDS) form.elements[key].value = notice[key] || "";
   $("r-url").href = notice.url;
   $("not-notice").hidden = notice.is_notice;
+  $("no-posted").hidden = Boolean(notice.posted_at);
 }
 
 function readForm() {
@@ -272,15 +282,18 @@ async function run() {
 
     showStatus("AI가 정리하는 중…");
     const prompt = await (await fetch(chrome.runtime.getURL("prompt.md"))).text();
+    const postedAt = MAGAMI.pickPostedAt(page.posted, MAGAMI.todayKst());
     const header = [page.title, ...page.headings.filter((h) => h !== page.title)].join("\n");
     const message = MAGAMI.buildUserMessage(`${header}\n\n${page.text}`, {
       url: page.url,
+      postedAt,
       today: MAGAMI.todayKst(),
     });
     const raw = await callGemini({ apiKey, model, prompt, message, images });
     currentNotice = await MAGAMI.makeNotice(MAGAMI.parseResponse(raw), {
       url: page.url,
       channel: channelOf(page.url),
+      postedAt,
       source: "extension",
     });
 
