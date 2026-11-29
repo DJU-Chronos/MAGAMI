@@ -5,7 +5,7 @@
 //   ① 사용자가 공지를 연다 → ② 버튼 → ③ 제목·본문·주소(+포스터)를 읽어 추출
 //   → ④ 사용자가 결과를 확인·수정하고 저장 → 내 마감 목록 · 구글 캘린더 · JSON
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_TEXT = 15000;   // AI에 보낼 본문 최대 글자 수
 const MAX_IMAGES = 3;     // AI에 보낼 포스터 이미지 최대 장수
 const SAVED_KEY = "savedNotices";
