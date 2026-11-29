@@ -26,7 +26,7 @@
 | 공통 AI 정리 | 공지 본문·포스터에서 공지 여부, 행사명·신청 기간·마감일·대상·신청 방법을 정리 ([`prompts/`](prompts/)) | ✅ |
 | 프롬프트 방식 | 설치 없이 AI 채팅에 붙여넣어 사용 (인스타그램 게시물 포함) | ✅ |
 | 크롬 확장 프로그램 | 사용자가 연 공지에서 버튼 한 번 → 결과 확인·수정 → 구글 캘린더 추가·내 마감 목록 | ✅ |
-| 매일 자동 실행 + 새 공지 메일 | GitHub Actions로 하루 1회 실행하고 새 공지를 이메일로 알림 | ✅ |
+| 매일 자동 실행 + 새 공지 메일 | 내 컴퓨터에서 하루 1회 실행하고 새 공지를 이메일로 알림 | 🚧 |
 | 메인 공지 칸 수집기 | 허용된 사업단 메인 공지 칸에서 제목·날짜·링크만 수집 | ✅ |
 | 공지 체크 화면 + 캘린더 일괄 등록 | 공지 목록을 원문 링크와 함께 보고 체크한 것만 구글 캘린더에 등록 ([`app/`](app/)) | ✅ |
 | 정확도 평가 | 실제 공지 30건 기준 마감일 정확도 측정 | 🚧 |
@@ -63,7 +63,7 @@
 공지 페이지를 연 상태에서 확장 버튼을 누르면 AI가 마감일을 정리하고, 구글 캘린더에 바로 추가할 수 있다. 버튼을 누른 탭 하나만 읽는다. 설치·사용법은 [`extension/README.md`](extension/README.md).
 
 ### 방법 C. 매일 자동 알림 + 체크 화면
-레포를 fork하고 GitHub Actions를 켜면 매일 새 공지를 이메일로 알려 준다 ([`docs/daily-automation.md`](docs/daily-automation.md)). 체크 화면(Streamlit)에서 원하는 공지를 골라 캘린더에 등록한다 ([`app/README.md`](app/README.md)).
+내 컴퓨터에 하루 1번 실행을 등록하면 새 공지를 이메일로 알려 준다 ([`docs/daily-automation.md`](docs/daily-automation.md)). GitHub Actions에서는 우리 학교 홈페이지에 연결되지 않아 이 방식을 쓴다 ([`docs/decisions.md`](docs/decisions.md) D8). 체크 화면(Streamlit)에서 원하는 공지를 골라 캘린더에 등록한다 ([`app/README.md`](app/README.md)).
 AI 에이전트(Claude Code 등)에게 "이 레포 안내대로 설치해 줘"라고 요청해도 된다. API 키 입력과 구글 계정 연결처럼 개인 정보가 필요한 단계는 직접 진행한다. — *설치 안내서 추가 예정*
 
 ## 6. 우리 학교에 맞게 바꾸기
@@ -89,7 +89,7 @@ AI 에이전트(Claude Code 등)에게 "이 레포 안내대로 설치해 줘"�
 | 크롬 확장 | Chrome Extensions Manifest V3 (`activeTab`) |
 | 화면 | Streamlit |
 | 캘린더 | Google API Python Client |
-| 자동 실행 | GitHub Actions |
+| 자동 실행 | Windows 작업 스케줄러 (PR 테스트는 GitHub Actions) |
 
 사용 오픈소스와 라이선스는 [`docs/oss-license-check.md`](docs/oss-license-check.md)에 정리한다.
 
