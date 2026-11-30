@@ -288,6 +288,8 @@ class ScreenTest(unittest.TestCase):
         streamlit.logger.set_log_level("error")  # 화면 밖에서 캐시를 지울 때 나오는 경고 끄기
         st.cache_data.clear()
         self.at = AppTest.from_file(str(APP_PATH), default_timeout=30)
+        # 아래 화면 테스트는 GitHub 목록(가짜 응답)으로 시작한다. 기본값(내 컴퓨터 파일)은 test_default_source_is_local
+        self.at.session_state["source"] = app.SOURCE_GITHUB
 
     def run_app(self, response):
         with mock.patch("requests.get", return_value=response) as get:
@@ -297,6 +299,15 @@ class ScreenTest(unittest.TestCase):
 
     def metrics(self):
         return [m.value for m in self.at.metric]
+
+    def test_default_source_is_local(self):
+        from streamlit.testing.v1 import AppTest
+
+        at = AppTest.from_file(str(APP_PATH), default_timeout=30)
+        with mock.patch("requests.get") as get:
+            at.run()
+        self.assertEqual(at.radio(key="source").value, app.SOURCE_LOCAL)
+        get.assert_not_called()  # 기본 화면에서는 GitHub에 접속하지 않는다
 
     def test_github_source(self):
         get = self.run_app(FakeResponse(200, self.GITHUB_DATA))
