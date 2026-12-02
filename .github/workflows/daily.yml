@@ -1,13 +1,13 @@
 name: 매일 공지 수집
 
-# 하루 1회: 허용된 메인 공지 칸 수집 → data 브랜치의 notices.json 갱신 → 새 공지 이메일 알림
+# 허용된 메인 공지 칸 수집 → data 브랜치의 notices.json 갱신 → 새 공지 이메일 알림
+# - 예약 실행은 껐다(#47). GitHub Actions에서는 www.dju.ac.kr 연결이 시간 초과로 실패해
+#   매일 실행은 각자 컴퓨터에서 한다(docs/decisions.md D8, docs/daily-automation.md).
+# - 이 워크플로는 GitHub에서 학교 홈페이지 연결이 다시 되는지 확인할 때만 수동으로 실행한다.
 # - main은 보호 규칙(PR 필수) 때문에 직접 커밋할 수 없어서 결과는 data 브랜치에 저장한다.
-# - fork한 레포에서는 Actions 탭에서 워크플로를 직접 켜야 예약 실행이 동작한다.
 
 on:
-  schedule:
-    - cron: "0 0 * * *" # 매일 09:00 (한국 시간)
-  workflow_dispatch: # Actions 탭에서 수동 실행
+  workflow_dispatch: # Actions 탭에서 수동 실행 (예약 실행 없음)
 
 permissions:
   contents: write

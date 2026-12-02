@@ -3,7 +3,7 @@
 실행:
     streamlit run app/streamlit_app.py
 
-- 목록: GitHub data 브랜치(매일 자동 수집 결과) 또는 내 컴퓨터 data/notices.json
+- 목록: 내 컴퓨터 data/notices.json(기본, 매일 실행 결과) 또는 GitHub data 브랜치
 - 크롬 확장에서 저장한 JSON을 올리면 같은 id 공지의 마감일이 채워진다.
 - 프롬프트 방식(AI 채팅) 결과는 원문 링크와 함께 붙여넣어 추가한다.
 - 마감일이 없는 공지는 "미확인"으로 보여 준다.
@@ -27,7 +27,7 @@ except ImportError:  # pip install -e . 을 하지 않고 실행한 경우
 
 DEFAULT_URL = "https://raw.githubusercontent.com/DJU-Chronos/MAGAMI/data/notices.json"
 DEFAULT_LOCAL = REPO_ROOT / "data" / "notices.json"
-SOURCE_GITHUB = "GitHub 자동 수집 (data 브랜치)"
+SOURCE_GITHUB = "GitHub data 브랜치 (수동 실행 결과)"
 SOURCE_LOCAL = "내 컴퓨터 파일"
 KST = timezone(timedelta(hours=9))
 UNKNOWN = "미확인"
@@ -263,7 +263,8 @@ def main() -> None:
     # ---- 왼쪽 메뉴
     with st.sidebar:
         st.header("공지 목록")
-        source = st.radio("어디서 불러올까요?", [SOURCE_GITHUB, SOURCE_LOCAL], key="source")
+        # 매일 실행은 각자 컴퓨터에서 하므로(docs/decisions.md D8) 내 컴퓨터 파일이 기본
+        source = st.radio("어디서 불러올까요?", [SOURCE_LOCAL, SOURCE_GITHUB], key="source")
         if source == SOURCE_GITHUB:
             url = st.text_input("data 브랜치 notices.json 주소", DEFAULT_URL, key="github_url",
                                 help="fork한 레포라면 주소의 DJU-Chronos/MAGAMI를 내 레포로 바꾸세요.")

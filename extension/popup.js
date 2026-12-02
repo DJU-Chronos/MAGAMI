@@ -392,5 +392,12 @@ $("open-options").addEventListener("click", (e) => {
   chrome.runtime.openOptionsPage();
 });
 
+// 인스타그램 게시물이면 여러 장 사진 안내를 보여 준다 (화면에 불러온 장만 읽기 때문)
+async function showInstagramHint() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  $("insta-hint").hidden = !(tab && MAGAMI.instagramCode(tab.url || ""));
+}
+
 loadSaved().then(saveList);
 restoreDraft();
+showInstagramHint();
