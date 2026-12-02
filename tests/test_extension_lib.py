@@ -69,6 +69,23 @@ class LibTest(unittest.TestCase):
             with self.subTest(candidates=candidates):
                 self.assertEqual(run_js(f"MAGAMI.pickPostedAt({json.dumps(candidates)}, '2026-11-29')"), expected)
 
+    def test_calendar_url_matches_calendar_sync(self):
+        # 확장의 '구글 캘린더에 추가'와 체크 화면 일괄 등록이 같은 시작·끝을 만든다
+        from magami import calendar_sync
+
+        def compact(value):
+            return value.replace("-", "").replace(":", "")
+
+        for deadline, time_text in (("2026-12-05", "18:00"), ("2026-12-01", "00:10"), ("2026-12-31", None)):
+            with self.subTest(deadline=deadline, time=time_text):
+                notice = {"id": "x", "title": "t", "deadline": deadline, "deadline_time": time_text}
+                event = calendar_sync.build_event(notice)
+                start, end = event["start"], event["end"]
+                expected = (f"{compact(start['dateTime'])}/{compact(end['dateTime'])}" if time_text
+                            else f"{compact(start['date'])}/{compact(end['date'])}")
+                url = run_js(f"MAGAMI.calendarUrl({json.dumps(notice)})")
+                self.assertIn("dates=" + expected.replace("/", "%2F"), url)
+
     def test_posted_at_is_sent_and_editable(self):
         message = run_js("MAGAMI.buildUserMessage('본문', {url: 'https://x', postedAt: '2026-11-20', today: '2026-11-29'})")
         self.assertEqual(message, extract.build_user_message("본문", url="https://x", posted_at="2026-11-20", today="2026-11-29"))

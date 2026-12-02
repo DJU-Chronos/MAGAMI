@@ -173,14 +173,23 @@ const MAGAMI = (() => {
     return `${dt.getUTCFullYear()}${pad(dt.getUTCMonth() + 1)}${pad(dt.getUTCDate())}`;
   }
 
+  // 마감 시각이 있으면 그 시각에 끝나는 30분 일정 (src/magami/calendar_sync.py의 EVENT_MINUTES와 같게)
+  const EVENT_MINUTES = 30;
+  const calTime = (t) => `${t.getUTCFullYear()}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}` +
+    `T${pad(t.getUTCHours())}${pad(t.getUTCMinutes())}00`;
+
   // 구글 캘린더 "일정 추가" 화면 링크. 로그인 연동 없이 사용자가 직접 저장한다.
   function calendarUrl(notice) {
     if (!notice.deadline) return null;
     const ymd = notice.deadline.replaceAll("-", "");
     let dates;
     if (notice.deadline_time) {
-      const [h, mi] = notice.deadline_time.split(":");
-      dates = `${ymd}T${h}${mi}00/${ymd}T${h}${mi}00`;
+      // 한국 시각 그대로 계산한다 (ctz=Asia/Seoul). 00:10 마감이면 전날 23:40에 시작
+      const [y, m, d] = notice.deadline.split("-").map(Number);
+      const [h, mi] = notice.deadline_time.split(":").map(Number);
+      const end = new Date(Date.UTC(y, m - 1, d, h, mi));
+      const start = new Date(end.getTime() - EVENT_MINUTES * 60000);
+      dates = `${calTime(start)}/${calTime(end)}`;
     } else {
       dates = `${ymd}/${addDays(notice.deadline, 1)}`;
     }

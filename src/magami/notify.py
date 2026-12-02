@@ -1,6 +1,6 @@
 """새 공지 이메일 알림 (Gmail SMTP + 앱 비밀번호).
 
-필요한 환경 변수 (GitHub Actions에서는 Secrets):
+필요한 환경 변수 (내 컴퓨터에서는 레포 최상위 .env, GitHub Actions를 수동 실행할 때는 Secrets):
     SMTP_USER       보내는 Gmail 주소
     SMTP_PASSWORD   Gmail 앱 비밀번호 16자리 (일반 비밀번호 아님)
     ALERT_EMAIL_TO  받는 주소 (쉼표로 여러 개)
