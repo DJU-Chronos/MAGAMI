@@ -2,6 +2,7 @@
 
 > 처음 보는 학생도 이 안내서만 보고 따라 할 수 있도록 만들었습니다. 막히는 단계가 있으면 [Issue](https://github.com/DJU-Chronos/MAGAMI/issues)로 알려 주세요.
 > AI 에이전트(Claude Code 등)에게 맡기려면 맨 아래 [에이전트에게 맡기기](#에이전트에게-맡기기)를 보세요.
+> 링크 하나·문장 하나로 바로 시작하려면 [바로 시작하기](quickstart.md)를 보세요.
 
 세 가지 방법 중 **하나만** 해도 됩니다. 처음이면 **B. 크롬 확장**을 추천합니다.
 
@@ -169,5 +170,5 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_daily_windows.ps1
 
 ## 에이전트에게 맡기기
 
-Claude Code 같은 AI 에이전트에게 레포 폴더를 열어 주고 **"이 레포 안내대로 설치해 줘"** 라고 하면 [`AGENTS.md`](../AGENTS.md)를 읽고 순서대로 진행합니다.
+Claude Code 같은 AI 에이전트에게 레포 폴더를 열어 주고 **"이 레포 안내대로 설치해 줘"** 라고 하면 [`AGENTS.md`](../AGENTS.md)를 읽고 순서대로 진행합니다. Claude Code는 레포의 `CLAUDE.md`로 이 파일을 자동으로 읽고, `/magami-setup`으로도 시작할 수 있습니다. 레포를 아직 받지 않았다면 빈 폴더에서 [바로 시작하기](quickstart.md) ②의 문장을 붙여넣으세요.
 API 키·앱 비밀번호 입력, 구글 로그인, 크롬 설정 화면 조작은 **직접** 하세요. 에이전트는 무엇을 누르면 되는지 알려 줍니다.

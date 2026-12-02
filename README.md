@@ -4,6 +4,11 @@
 
 2026 대전대학교 SW중심대학사업단 AI·OSS 프로젝트 동아리 · 팀 **크로노스**
 
+> **바로 시작하기** → [`docs/quickstart.md`](docs/quickstart.md)
+> - 링크로: [마감이 내려받기 (ZIP)](https://github.com/DJU-Chronos/MAGAMI/archive/refs/heads/main.zip) → 크롬 확장 설치 (10분)
+> - 에이전트에게: `https://github.com/DJU-Chronos/MAGAMI 레포를 내려받고, 그 안의 AGENTS.md 안내대로 마감이를 설치해 줘.`
+> - 설치 없이: [프롬프트 열기](https://raw.githubusercontent.com/DJU-Chronos/MAGAMI/main/prompts/extract_notice.md) → 전부 복사해 AI 채팅에 붙여넣기
+
 ---
 
 ## 1. 프로젝트 개요
@@ -54,7 +59,7 @@
 
 ## 5. 사용 방법
 
-> 처음이면 [**설치 안내서**](docs/install.md)를 따라 한다. 세 방법 중 하나만 해도 되며, B(크롬 확장)를 추천한다.
+> 처음이면 [**바로 시작하기**](docs/quickstart.md)나 [**설치 안내서**](docs/install.md)를 따라 한다. 세 방법 중 하나만 해도 되며, B(크롬 확장)를 추천한다.
 
 ### 방법 A. 프롬프트 방식 (설치 없음)
 공지 링크·본문이나 포스터 캡처를 AI 채팅에 붙여넣고 [`prompts/`](prompts/)의 프롬프트를 사용한다. 인스타그램 게시물도 이 방법으로 정리한다.
@@ -64,7 +69,7 @@
 
 ### 방법 C. 매일 자동 알림 + 체크 화면
 내 컴퓨터에 하루 1번 실행을 등록하면 새 공지를 이메일로 알려 준다 ([`docs/daily-automation.md`](docs/daily-automation.md)). GitHub Actions에서는 우리 학교 홈페이지에 연결되지 않아 이 방식을 쓴다 ([`docs/decisions.md`](docs/decisions.md) D8). 체크 화면(Streamlit)에서 원하는 공지를 골라 캘린더에 등록한다 ([`app/README.md`](app/README.md)).
-AI 에이전트(Claude Code 등)에게 "이 레포 안내대로 설치해 줘"라고 요청해도 된다. API 키 입력과 구글 계정 연결처럼 개인 정보가 필요한 단계는 직접 진행한다. 에이전트가 따르는 순서는 [`AGENTS.md`](AGENTS.md)에 있다.
+AI 에이전트(Claude Code 등)에게 "이 레포 안내대로 설치해 줘"라고 요청해도 된다(Claude Code는 `/magami-setup`도 가능). API 키 입력과 구글 계정 연결처럼 개인 정보가 필요한 단계는 직접 진행한다. 에이전트가 따르는 순서는 [`AGENTS.md`](AGENTS.md)에 있다.
 
 ## 6. 우리 학교에 맞게 바꾸기
 
