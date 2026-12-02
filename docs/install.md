@@ -129,13 +129,16 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_daily_windows.ps1
 
 체크 화면에서 캘린더에 한 번에 등록하려면 내 구글 계정용 `credentials.json`이 필요합니다. (B의 크롬 확장은 이 단계 없이 캘린더에 추가할 수 있습니다)
 
+> **비용 없음**: Google Calendar API는 새 프로젝트에 기본으로 켜지는 **표준 등급**으로 무료이고, **결제 계정·신용카드가 필요 없습니다**. 콘솔에 "무료 체험 시작", "결제 계정 만들기" 안내가 떠도 **닫고** 진행하세요. 결제 계정을 연결해 "확장 등급(Scaled tier)"에 직접 등록할 때만 요금이 생깁니다. ([사용 등급 안내](https://developers.google.com/workspace/guides/quota-usage-tiers), 2026-12-02 확인)
+
 1. https://console.cloud.google.com 에 로그인 → 위쪽 프로젝트 선택 → **새 프로젝트** (이름 예: `magami`) → 만들기 → 그 프로젝트 선택
 2. **API 및 서비스 → 라이브러리** → `Google Calendar API` 검색 → **사용**
 3. **API 및 서비스 → OAuth 동의 화면**(또는 **Google 인증 플랫폼**) → 시작하기
    - 앱 이름 `magami`, 사용자 지원 이메일은 내 Gmail
    - 대상(사용자 유형) **외부**
    - 연락처 이메일 입력 → 동의 → 만들기
-4. **대상**(또는 **테스트 사용자**) 메뉴 → **사용자 추가** → **내 Gmail 주소** 추가 → 저장
+4. **대상**(또는 **테스트 사용자**) 메뉴 → **사용자 추가** → **로그인할 Gmail 주소** 추가 → 저장
+   - 프로젝트를 만든 계정이라도 여기에 넣어야 로그인됩니다. 여러 계정으로 쓰려면 모두 추가하세요.
 5. **클라이언트**(또는 **사용자 인증 정보**) → **클라이언트 만들기**(**OAuth 클라이언트 ID**) → 애플리케이션 유형 **데스크톱 앱** → 만들기
 6. **JSON 다운로드** → 파일 이름을 `credentials.json`으로 바꿔 **레포 최상위 폴더**(`README.md`가 있는 곳)에 둡니다.
 7. 체크 화면에서 등록 버튼을 처음 누르면 브라우저에 구글 로그인 창이 열립니다.
@@ -154,7 +157,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_daily_windows.ps1
 | 스크립트 실행이 막힘 (보안 오류) | 명령 앞의 `powershell -ExecutionPolicy Bypass -File`을 빼지 않았는지 확인 |
 | `채널 6곳 · 가져온 공지 0건` | 인터넷 연결 확인. 학교 사이트가 바뀌었을 수 있으니 Issue로 알려 주세요 |
 | "구글 로그인 준비가 안 됐습니다" | C-6의 `credentials.json`이 레포 최상위 폴더에 있는지, 이름이 정확한지 확인 (`credentials.json.json` 주의) |
-| 로그인 후 "access_denied" | C-6의 4번에서 내 Gmail을 테스트 사용자로 추가했는지 확인 |
+| 로그인 후 "액세스 차단됨… 403 오류: access_denied" | **로그인한 계정**이 C-6의 4번 테스트 사용자 목록에 없음 → 그 주소를 추가하고 체크 화면을 다시 켠 뒤 등록 |
 | 메일이 안 옴 | `.env`의 앱 비밀번호 16자리(공백 없이)와 2단계 인증 확인. `data/daily.log`에서 오류 확인 |
 
 ### 다른 학교에서 쓰기
