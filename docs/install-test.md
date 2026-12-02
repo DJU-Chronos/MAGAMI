@@ -18,6 +18,22 @@
 - **개인정보**: 참가자 이름·학번·연락처는 **이 문서에 적지 않는다.** 참가자 1~5로만 적는다.
 - **뒷정리**: 평가용으로만 등록한 예약 실행은 평가 뒤 `scripts\setup_daily_windows.ps1 -Remove`로 해제하도록 안내한다. API 키는 참가자 본인 것을 쓰고 팀이 받지 않는다.
 
+## 팀 내부 사전 점검 (12/02)
+
+외부 평가 전에 새로 클론한 폴더에서 안내서 C와 [`AGENTS.md`](../AGENTS.md)의 명령을 순서대로 그대로 실행했다. (Windows 11, 파이썬 3.12, main `c045bcd`)
+
+| 단계 | 명령 | 결과 |
+|---|---|---|
+| C-2 가상환경 | `py -3.12 -m venv .venv` | 성공 |
+| C-2 라이브러리 설치 | `pip install -r requirements.txt` → `pip install -e .` | 성공 (약 3분 30초) |
+| C-2 테스트 | `python -m unittest discover -s tests` | `Ran 123 tests` · `OK (skipped=5)` (Node.js가 없어 확장 테스트 5개 건너뜀) |
+| C-2 수집 확인 | `python -m magami.daily --dry-run` | `채널 6곳 · 가져온 공지 27건 · 새 공지 27건`, `data/`에 새 파일 없음 |
+| AGENTS.md B-2 | `python scripts/sync_prompt.py --check` | `extension/prompt.md가 최신입니다.` |
+| C-4 등록 미리보기 | `setup_daily_windows.ps1 -WhatIf` | "매일 09:00 예약 작업 등록" 내용만 보여 주고 실제로 등록하지 않음 |
+
+- 확인하지 못한 것: B(크롬 확장 설치·API 키·캘린더 추가), C-3 메일, C-6 캘린더 연결. 사람이 직접 로그인·입력하는 단계라 외부 평가에서 확인한다.
+- 반영: 테스트 결과에 `skipped`가 붙어도 성공이라는 점과 설치 시간을 안내서 C-2에 추가했다.
+
 ## 결과
 
 | 참가자 | 날짜 | 방법 | 결과 | 걸린 시간 | 막힌 단계 | 어떻게 해결 | 안내서 수정 |
