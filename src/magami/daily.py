@@ -16,7 +16,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import notify, store
+from . import notify, store, title_rules
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CHANNELS_PATH = REPO_ROOT / "config" / "channels.yaml"
@@ -54,14 +54,20 @@ def run(store_path: Path, *, dry_run: bool = False, collect=None, channels=None)
         return 0
 
     incoming, errors = collect_all(channels, collect)
+    # 제목에 적힌 마감일은 원문을 열지 않고 채운다 (이미 저장된 공지의 빈 마감일도 merge가 채움)
+    incoming = [title_rules.apply(n) for n in incoming]
     merged, new = store.merge(store.load(store_path), incoming)
-    print(f"채널 {len(channels)}곳 · 가져온 공지 {len(incoming)}건 · 새 공지 {len(new)}건")
+    from_title = sum(1 for n in incoming if n.get("deadline"))
+    print(f"채널 {len(channels)}곳 · 가져온 공지 {len(incoming)}건 · 새 공지 {len(new)}건 · 제목에서 마감일 확인 {from_title}건")
     for err in errors:
         print(f"[오류] {err}")
 
     if dry_run:
+        keywords = notify.keywords_from_env()
         for n in new:
-            print(f"  NEW {n.get('channel')} | {n.get('title')} | {n.get('url')}")
+            mark = "★" if title_rules.matched_keywords(n.get("title"), keywords) else " "
+            due = f" | 마감 {n['deadline']}" + (f" {n['deadline_time']}" if n.get("deadline_time") else "") if n.get("deadline") else ""
+            print(f"  NEW{mark} {n.get('channel')} | {n.get('title')}{due} | {n.get('url')}")
         return 0
 
     # 메일을 먼저 보낸다. 실패하면 저장하지 않아서 다음 실행 때 같은 공지를 다시 알린다
