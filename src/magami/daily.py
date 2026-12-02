@@ -1,6 +1,7 @@
 """하루 1회 자동 실행: 메인 공지 칸 수집 → 목록 저장 → 새 공지 이메일 알림.
 
-GitHub Actions(.github/workflows/daily.yml)가 매일 실행한다. 직접 실행할 때:
+내 컴퓨터의 작업 스케줄러(scripts/setup_daily_windows.ps1)가 하루 1번 실행한다 (docs/decisions.md D8).
+GitHub Actions(.github/workflows/daily.yml)는 연결 확인용 수동 실행만 남아 있다. 직접 실행할 때:
     python -m magami.daily --store data/notices.json --dry-run
 
 수집기는 src/magami/collect_homepage.py의 collect(channel) 함수를 쓴다.
@@ -80,7 +81,7 @@ def main(argv=None) -> int:
     try:
         from dotenv import load_dotenv
 
-        load_dotenv(REPO_ROOT / ".env")  # 이미 있는 환경 변수(GitHub Secrets)는 덮어쓰지 않는다
+        load_dotenv(REPO_ROOT / ".env")  # 이미 있는 환경 변수(Actions 수동 실행 때의 Secrets 등)는 덮어쓰지 않는다
     except ImportError:
         pass
     return run(Path(args.store), dry_run=args.dry_run)
