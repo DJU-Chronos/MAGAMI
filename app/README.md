@@ -15,8 +15,8 @@ streamlit run app/streamlit_app.py
 ### 왼쪽 메뉴
 
 - **공지 목록**
-  - `GitHub 자동 수집 (data 브랜치)`: 매일 자동 실행([`docs/daily-automation.md`](../docs/daily-automation.md))이 저장한 `notices.json`. fork한 레포라면 주소의 `DJU-Chronos/MAGAMI`를 내 레포로 바꿉니다. 10분 동안은 같은 결과를 보여 주므로, 바로 다시 받으려면 `새로 가져오기`를 누릅니다.
-  - `내 컴퓨터 파일`: 기본은 `data/notices.json` (`python -m magami.daily`로 만든 파일)
+  - `내 컴퓨터 파일` (기본): `data/notices.json`. 내 컴퓨터의 매일 실행([`docs/daily-automation.md`](../docs/daily-automation.md))이나 `python -m magami.daily`로 만든 파일입니다.
+  - `GitHub data 브랜치 (수동 실행 결과)`: GitHub Actions를 수동 실행했을 때 저장되는 `notices.json`. GitHub에서는 학교 홈페이지에 연결되지 않아 지금은 비어 있을 수 있습니다([`docs/decisions.md`](../docs/decisions.md) D8). fork한 레포라면 주소의 `DJU-Chronos/MAGAMI`를 내 레포로 바꿉니다. 10분 동안은 같은 결과를 보여 주므로, 바로 다시 받으려면 `새로 가져오기`를 누릅니다.
 - **크롬 확장 JSON**: 확장에서 저장한 JSON을 여러 개 올릴 수 있습니다. 공지 1건 파일과 여러 건을 모은 파일 모두 됩니다. 같은 공지(id)가 목록에 있으면 **올린 쪽의 마감일**이 쓰이고, 비어 있는 칸만 목록에서 채웁니다.
 - **프롬프트 방식 결과**: AI 채팅이 준 JSON([`prompts/`](../prompts/) 사용)과 **원문 링크**를 붙여넣고 `목록에 추가`를 누릅니다. 같은 공지가 목록에 있으면 마감일이 채워집니다. 화면을 닫으면 사라지므로 남기려면 아래 `합쳐 저장`을 누릅니다.
 - **보기**: `마감일 있는 공지만`, `마감 지난 공지 숨기기` (한국 시간 기준, 마감일이 오늘인 공지는 보임)
@@ -39,7 +39,7 @@ JSON을 올리거나 프롬프트 결과를 추가하면 `💾 data/notices.json
 - 지금 목록(올린 JSON 포함)을 파일에 **합칩니다**. 파일에 있던 공지는 지우지 않습니다.
 - 같은 공지는 화면 쪽 값이 쓰이고, 비어 있는 칸만 파일 쪽에서 채웁니다.
 - 다음부터는 `내 컴퓨터 파일`로 열면 JSON을 다시 올리지 않아도 됩니다.
-- `data/notices.json`은 각자 컴퓨터용 파일이라 `.gitignore`에 등록되어 있습니다. (매일 자동 수집 결과는 `data` 브랜치에 따로 저장됨)
+- `data/notices.json`은 각자 컴퓨터용 파일이라 `.gitignore`에 등록되어 있습니다.
 
 ### 구글 캘린더 등록
 
