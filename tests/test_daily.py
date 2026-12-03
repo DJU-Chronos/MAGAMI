@@ -81,7 +81,7 @@ class NotifyTest(unittest.TestCase):
         self.assertIn("새 공지 2건", FakeSMTP.sent[0]["Subject"])
         self.assertIn("https://x/a", body)
         self.assertIn("마감일 미확인", body)
-        self.assertIn("마감: 2026-12-01", body)
+        self.assertIn("마감: 12/01(화)", body)
 
     def test_missing_settings_skips(self):
         saved = {k: os.environ.pop(k, None) for k in ("SMTP_USER", "SMTP_PASSWORD", "ALERT_EMAIL_TO")}
