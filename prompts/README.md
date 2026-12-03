@@ -5,6 +5,7 @@
 | 파일 | 용도 |
 |---|---|
 | [`extract_notice.md`](extract_notice.md) | 공통 추출 프롬프트: 공지인지 판별하고 행사명·신청 기간·마감일·대상·신청 방법을 JSON으로 정리 |
+| [`pick_notices.md`](pick_notices.md) | 고르기 프롬프트: 수집한 공지 목록(제목)에서 신청 공지만 골라 카테고리·핵심 요소 표로 보여 줌. `python -m magami.pick --json` 결과와 함께 쓴다 ([`decisions.md`](../docs/decisions.md) D11) |
 
 이 프롬프트 하나를 **세 경로가 함께** 씁니다.
 
