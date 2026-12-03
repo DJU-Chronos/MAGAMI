@@ -86,6 +86,11 @@ class EventTest(unittest.TestCase):
         self.assertFalse(event["allDay"])
         self.assertEqual((event["startTime"], event["endTime"]), ("2026-12-10T17:30:00", "2026-12-10T18:00:00"))
 
+    def test_extra_fields_in_description(self):
+        event = pick.event_for(notice("x", "교육과정"), "2026-12-11", None, target="재학생", how_to_apply="지능형교육 플랫폼에서 신청")
+        self.assertIn("대상: 재학생", event["description"])
+        self.assertIn("신청 방법: 지능형교육 플랫폼에서 신청", event["description"])
+
     def test_no_deadline_raises(self):
         with self.assertRaises(ValueError):
             pick.event_for(notice("x", "공모전"))
@@ -121,6 +126,10 @@ class CliTest(unittest.TestCase):
 
         _, out = self.run_cli("--json")
         self.assertEqual(json.loads(out)["candidates"], [])
+
+    def test_last_collected_is_file_time(self):
+        _, out = self.run_cli("--json")
+        self.assertTrue(json.loads(out)["last_collected"].startswith(date.today().isoformat()[:4]))
 
     def test_event_with_deadline(self):
         code, out = self.run_cli("--event", "a", "--deadline", "2026-12-20")

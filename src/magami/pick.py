@@ -143,13 +143,14 @@ def to_row(no: int, notice: dict, today: date | None = None) -> dict:
 # ---------------------------------------------------------------- 캘린더 일정
 
 
-def event_for(notice: dict, deadline: str | None = None, time_text: str | None = None) -> dict:
+def event_for(notice: dict, deadline: str | None = None, time_text: str | None = None, **extra) -> dict:
     """구글 캘린더 커넥터(create_event)에 넣을 값.
 
     calendar_sync.build_event와 같은 일정이다: 마감 시각이 있으면 그 시각에 끝나는 30분 일정,
     없으면 마감일 하루 종일 일정. 하루 전 알림. 설명에 원문 링크와 공지 id를 넣어 중복 확인에 쓴다.
     """
     notice = dict(notice)
+    notice.update({k: v for k, v in extra.items() if v})  # 본문에서 정리한 대상·신청 방법 등
     if deadline:
         notice["deadline"] = deadline
         notice["deadline_time"] = time_text
@@ -180,6 +181,14 @@ def event_for(notice: dict, deadline: str | None = None, time_text: str | None =
 # ---------------------------------------------------------------- 실행
 
 
+def last_collected(store_path: Path) -> str | None:
+    """마지막 수집 시각. magami.daily는 새 공지가 없어도 목록 파일을 다시 저장하므로 파일 저장 시각을 쓴다."""
+    path = Path(store_path)
+    if not path.exists():
+        return None
+    return datetime.fromtimestamp(path.stat().st_mtime, KST).isoformat(timespec="seconds")
+
+
 def _find(notices: list[dict], notice_id: str) -> dict:
     for n in notices:
         if n["id"] == notice_id:
@@ -208,6 +217,8 @@ def main(argv=None) -> int:
     parser.add_argument("--done", nargs="+", metavar="ID", help="캘린더에 넣은 공지로 기록")
     parser.add_argument("--deadline", help="본문에서 정리한 마감일 (YYYY-MM-DD)")
     parser.add_argument("--time", help="본문에서 정리한 마감 시각 (HH:MM)")
+    parser.add_argument("--target", help="본문에서 정리한 대상 (일정 설명에 넣음)")
+    parser.add_argument("--how", help="본문에서 정리한 신청 방법 (일정 설명에 넣음, 개인 연락처 제외)")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -223,7 +234,7 @@ def main(argv=None) -> int:
         raise SystemExit(f"마감일 형식이 아닙니다: {args.deadline} (YYYY-MM-DD)")
 
     if args.event:
-        event = event_for(_find(notices, args.event), deadline, time_text)
+        event = event_for(_find(notices, args.event), deadline, time_text, target=args.target, how_to_apply=args.how)
         print(json.dumps(event, ensure_ascii=False, indent=2))
         return 0
 
@@ -245,7 +256,7 @@ def main(argv=None) -> int:
 
     rows = [to_row(i, n) for i, n in enumerate(candidates(
         notices, load_picked(Path(args.picked)), recent_days=args.days, include_picked=args.all), start=1)]
-    last = max((n.get("collected_at") or "" for n in notices), default="") or None
+    last = last_collected(Path(args.store))
     if args.json:
         print(json.dumps({"today": today_kst().isoformat(), "last_collected": last, "candidates": rows},
                          ensure_ascii=False, indent=2))

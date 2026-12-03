@@ -28,8 +28,8 @@ description: 마감이가 모은 학교 공지 중 신청할 수 있는 공지(�
    - 마감일이 없거나(선착순 등) 이미 지났으면 등록하지 않고 이유를 알린다.
 5. **등록 확인**: 넣을 일정을 표로 한 번 보여 준다. (제목, 마감일·시각, 하루 전 알림)
 6. **캘린더 등록** (공지마다):
-   - 일정 값: `python -m magami.pick --event <id>` (4에서 정리했으면 `--deadline YYYY-MM-DD --time HH:MM`, 시각이 없으면 `--time` 생략)
-   - 중복 확인: 구글 캘린더 커넥터의 `search_events`로 `magami_id: <id>`를 찾는다. 이미 있으면 건너뛴다.
+   - 일정 값: `python -m magami.pick --event <id>` (4에서 정리했으면 `--deadline YYYY-MM-DD --time HH:MM --target "대상" --how "신청 방법"`, 없는 값은 생략)
+   - 중복 확인: 구글 캘린더 커넥터의 `search_events`로 `magami_id: <id>`를 찾는다. 찾은 일정의 설명에 **똑같은** `magami_id: <id>` 줄이 있을 때만 이미 등록된 것으로 보고 건너뛴다. (검색은 비슷한 말도 찾을 수 있다)
    - 등록: 커넥터의 `create_event`에 출력 값 `summary`·`description`·`startTime`·`endTime`·`allDay`·`overrideReminders`를 그대로 넣는다. `timeZone`은 넣지 않는다.
    - 구글 캘린더 커넥터가 연결돼 있지 않으면, 출력의 `calendar_url`(일정 추가 링크)을 사용자에게 주고 캘린더 화면에서 **저장**을 누르게 한다. 커넥터 연결은 Claude 앱의 설정 → 커넥터에서 사용자가 직접 한다.
 7. **기록**: 등록한 공지는 `python -m magami.pick --done <id> ...`로 기록한다. (4에서 정리한 공지는 같은 `--deadline`·`--time`을 붙여 하나씩) 다음부터 후보에서 빠진다.
