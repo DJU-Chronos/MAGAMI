@@ -34,6 +34,7 @@
 | 매일 자동 실행 + 새 공지 메일 | 내 컴퓨터에서 하루 1회 실행하고 새 공지를 이메일로 알림 ([방법](docs/daily-automation.md)) | ✅ |
 | 관심 키워드·제목 속 마감일 | 관심 키워드 공지를 메일 맨 위에 모으고, 제목에 적힌 마감일은 원문을 열지 않고 채워 메일에서 바로 캘린더에 추가 | ✅ |
 | 메인 공지 칸 수집기 | 허용된 사업단 메인 공지 칸에서 제목·날짜·링크만 수집 | ✅ |
+| **공지 고르기 → 캘린더 바로 등록** | AI가 수집한 공지 중 신청 공지만 카테고리(공모전·비교과·현장실습 등)별로 보여 주고, 고른 번호만 구글 캘린더 커넥터로 등록 (`/magami-pick`, [D11](docs/decisions.md)) | ✅ |
 | 공지 체크 화면 + 캘린더 일괄 등록 | 공지 목록을 원문 링크와 함께 보고 체크한 것만 구글 캘린더에 등록 ([`app/`](app/)) | ✅ |
 | 정확도 평가 | 실제 공지 30건 기준 마감일 정확도 측정 — 평가용 30건 중 30건 일치 ([결과](reports/accuracy/README.md)) | ✅ |
 
@@ -54,6 +55,15 @@
                   체크한 공지만 구글 캘린더 등록
 ```
 
+**공지 고르기 (`/magami-pick`)** — ①로 모은 공지를 사용자가 하나씩 열지 않아도 되게 하는 경로다.
+
+```
+ 매일 수집한 공지 → 후보 추리기 (보도자료·마감 지난 공지 제외, python -m magami.pick)
+   → AI가 제목만 보고 신청 공지를 카테고리별 표로 (prompts/pick_notices.md)
+   → 사용자는 번호만 고름 (제목에 마감일이 없으면 고른 공지만 본문 붙여넣기)
+   → 구글 캘린더 커넥터로 바로 등록 (중복 확인)
+```
+
 세 경로 모두 **같은 추출 프롬프트**를 쓰고, 결과는 [`docs/schema.md`](docs/schema.md) 형식으로 나온다.
 
 > 활동계획서와 달라진 점(홈페이지 본문·인스타그램 자동 수집 제외, 크롬 확장 추가)과 그 근거는 [`docs/decisions.md`](docs/decisions.md)에 정리했다.
@@ -70,6 +80,10 @@
 
 ### 방법 C. 매일 자동 알림 + 체크 화면
 내 컴퓨터에 하루 1번 실행을 등록하면 새 공지를 이메일로 알려 준다 ([`docs/daily-automation.md`](docs/daily-automation.md)). GitHub Actions에서는 우리 학교 홈페이지에 연결되지 않아 이 방식을 쓴다 ([`docs/decisions.md`](docs/decisions.md) D8). 체크 화면(Streamlit)에서 원하는 공지를 골라 캘린더에 등록한다 ([`app/README.md`](app/README.md)).
+
+### 방법 D. Claude로 공지 고르기 → 캘린더 바로 등록 (C 설치 후)
+C로 매일 공지를 모으고 있다면, Claude Code에서 `/magami-pick`(또는 "새 공지 골라 줘")을 입력한다. Claude가 신청할 수 있는 공지만 카테고리별 표로 보여 주고, 번호를 고르면 **구글 캘린더 커넥터**로 바로 등록한다. Gemini 키와 `credentials.json`이 필요 없다. 커넥터는 Claude 앱 설정 → 커넥터에서 Google Calendar를 직접 연결한다. 순서는 [`.claude/skills/magami-pick/SKILL.md`](.claude/skills/magami-pick/SKILL.md).
+
 AI 에이전트(Claude Code 등)에게 "이 레포 안내대로 설치해 줘"라고 요청해도 된다(Claude Code는 `/magami-setup`도 가능). API 키 입력과 구글 계정 연결처럼 개인 정보가 필요한 단계는 직접 진행한다. 에이전트가 따르는 순서는 [`AGENTS.md`](AGENTS.md)에 있다.
 
 ## 6. 우리 학교에 맞게 바꾸기

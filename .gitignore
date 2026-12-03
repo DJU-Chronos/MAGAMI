@@ -228,6 +228,7 @@ credentials.json
 
 # 마감이: 내 컴퓨터에서 만든 공지 목록, 정확도 평가 중간 결과
 data/notices.json
+data/picked.json
 *_pred.json
 
 # Claude Code 개인 설정 (레포의 .claude/skills/는 공유)
