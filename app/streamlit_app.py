@@ -7,6 +7,9 @@
 - 크롬 확장에서 저장한 JSON을 올리면 같은 id 공지의 마감일이 채워진다.
 - 프롬프트 방식(AI 채팅) 결과는 원문 링크와 함께 붙여넣어 추가한다.
 - 마감일이 없는 공지는 "미확인"으로 보여 준다.
+- 기본은 "추천만 보기": 지금 신청할 수 있어 보이는 공지만 카테고리별로 묶어 보여 준다.
+  (카테고리는 제목 단어 규칙 src/magami/categories.py, 추천 기준은 magami.pick.candidates와 같다)
+- 관심 키워드(.env의 ALERT_KEYWORDS 또는 왼쪽 입력)가 제목에 있으면 ★로 표시하고 카테고리 안에서 위로 올린다.
 - 올린 JSON은 버튼 한 번으로 내 컴퓨터 data/notices.json에 합쳐 저장할 수 있다.
 - 체크한 공지는 버튼 한 번으로 내 구글 캘린더에 등록한다 (src/magami/calendar_sync.py).
 """
@@ -14,16 +17,17 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 try:
-    from magami import calendar_sync, store
+    from magami import calendar_sync, categories, pick, store, title_rules
 except ImportError:  # pip install -e . 을 하지 않고 실행한 경우
     sys.path.insert(0, str(REPO_ROOT / "src"))
-    from magami import calendar_sync, store
+    from magami import calendar_sync, categories, pick, store, title_rules
 
 DEFAULT_URL = "https://raw.githubusercontent.com/DJU-Chronos/MAGAMI/data/notices.json"
 DEFAULT_LOCAL = REPO_ROOT / "data" / "notices.json"
@@ -209,11 +213,62 @@ def counts(notices: list[dict]) -> tuple[int, int, int]:
     return len(notices), known, len(notices) - known
 
 
-def table_rows(notices: list[dict], checked: set[str]) -> list[dict]:
+def recommended_ids(notices: list[dict], today: date | None = None) -> set[str]:
+    """추천할 공지 id. /magami-pick 후보와 같은 기준이다 (magami.pick.candidates).
+
+    보도자료·홍보 글, 공지 아님으로 정리된 글, 마감 지난 글은 빼고,
+    마감일을 모르는 글은 게시일이 최근 30일 안인 것만 남긴다.
+    """
+    return {n["id"] for n in pick.candidates(notices, today=today or today_kst())}
+
+
+def category_of(notice: dict) -> str:
+    return categories.categorize(notice.get("title"))
+
+
+def interest_of(notice: dict, keywords: list[str]) -> list[str]:
+    return title_rules.matched_keywords(notice.get("title"), keywords) if keywords else []
+
+
+def arrange(
+    notices: list[dict],
+    *,
+    recommend_ids: set[str] | None = None,
+    selected: list[str] | None = None,
+    keywords: list[str] | None = None,
+) -> list[dict]:
+    """visible()로 거른 목록을 카테고리 순서로 묶는다.
+
+    recommend_ids가 있으면 그 공지만, selected가 있으면 그 카테고리만 남긴다.
+    한 카테고리 안에서는 관심 키워드 공지가 먼저, 나머지는 visible()의 순서(마감 가까운 순)를 지킨다.
+    """
+    keywords = keywords or []
+    rows = [n for n in notices if recommend_ids is None or n["id"] in recommend_ids]
+    if selected is not None:
+        rows = [n for n in rows if category_of(n) in selected]
+    return sorted(rows, key=lambda n: (categories.rank(category_of(n)), not interest_of(n, keywords)))
+
+
+def category_counts(notices: list[dict]) -> list[tuple[str, int]]:
+    """카테고리별 공지 수 (카테고리 순서, 0건은 뺌)."""
+    found: dict[str, int] = {}
+    for n in notices:
+        found[category_of(n)] = found.get(category_of(n), 0) + 1
+    return sorted(found.items(), key=lambda kv: categories.rank(kv[0]))
+
+
+def env_keywords() -> str:
+    """.env의 ALERT_KEYWORDS (메일 알림과 같은 관심 키워드)."""
+    return os.environ.get("ALERT_KEYWORDS", "")
+
+
+def table_rows(notices: list[dict], checked: set[str], keywords: list[str] | None = None) -> list[dict]:
     return [
         {
             "id": n["id"],
             "등록": n["id"] in checked,
+            "카테고리": category_of(n),
+            "관심": "★ " + ", ".join(interest_of(n, keywords or [])) if interest_of(n, keywords or []) else "",
             "마감일": n.get("deadline") or UNKNOWN,
             "시각": n.get("deadline_time") or "",
             "제목": n.get("title") or "(제목 없음)",
@@ -298,6 +353,16 @@ def main() -> None:
             pasted.clear()
 
         st.header("보기")
+        recommend = st.checkbox(
+            "추천만 보기", value=True, key="recommend",
+            help="지금 신청할 수 있어 보이는 공지만: 보도자료·홍보 글, 마감 지난 글, "
+                 "마감일을 모르면서 30일보다 오래된 글은 뺍니다.")
+        selected = st.multiselect("카테고리", list(categories.ORDER), default=list(categories.ORDER), key="categories",
+                                  help="공지 제목의 단어로 나눈 카테고리입니다. 원문과 다를 수 있습니다.")
+        keyword_text = st.text_input("관심 키워드 (쉼표로 구분)", env_keywords(), key="keywords",
+                                     help="제목에 이 단어가 있으면 ★로 표시하고 카테고리 안에서 위로 올립니다. "
+                                          "기본값은 .env의 ALERT_KEYWORDS입니다.")
+        keywords = title_rules.parse_keywords(keyword_text)
         only_deadline = st.checkbox("마감일 있는 공지만", key="only_deadline")
         hide_past = st.checkbox("마감 지난 공지 숨기기", key="hide_past")
 
@@ -348,13 +413,18 @@ def main() -> None:
     c3.metric("마감일 미확인", unknown)
 
     # ---- 표
-    shown = visible(notices, only_deadline=only_deadline, hide_past=hide_past)
+    shown = arrange(
+        visible(notices, only_deadline=only_deadline, hide_past=hide_past),
+        recommend_ids=recommended_ids(notices) if recommend else None,
+        selected=selected,
+        keywords=keywords,
+    )
     if not shown:
-        st.write("보여 줄 공지가 없습니다.")
+        st.write("보여 줄 공지가 없습니다." + (" 왼쪽 `추천만 보기`를 끄면 전체 공지를 볼 수 있습니다." if recommend else ""))
         return
 
     checked: set[str] = st.session_state.setdefault("checked", set())
-    df = pd.DataFrame(table_rows(shown, checked)).set_index("id")
+    df = pd.DataFrame(table_rows(shown, checked, keywords)).set_index("id")
     edited = st.data_editor(
         df,
         key="table_" + str(hash(tuple(df.index))),
@@ -362,6 +432,8 @@ def main() -> None:
         disabled=[c for c in df.columns if c != "등록"],
         column_config={
             "등록": st.column_config.CheckboxColumn("등록", help="캘린더에 넣을 공지를 체크하세요", width="small"),
+            "카테고리": st.column_config.TextColumn("카테고리", width="medium"),
+            "관심": st.column_config.TextColumn("관심", width="small"),
             "시각": st.column_config.TextColumn("시각", width="small"),
             "제목": st.column_config.TextColumn("제목", width="large"),
             "원문": st.column_config.LinkColumn("원문", display_text="열기", width="small"),
@@ -374,6 +446,7 @@ def main() -> None:
     targets = [n for n in notices if n["id"] in checked]
 
     st.caption(f"표에 {len(shown)}건 · 체크한 공지 {len(targets)}건 · 마감일 미확인 공지는 원문을 열어 크롬 확장으로 정리한 뒤 JSON을 올리세요.")
+    st.caption(("추천 " if recommend else "") + "카테고리: " + " · ".join(f"{name} {count}" for name, count in category_counts(shown)))
 
     # ---- 캘린더 등록
     if st.button(f"📅 체크한 {len(targets)}건 구글 캘린더에 등록", key="register", type="primary", disabled=not targets):

@@ -251,13 +251,60 @@ class VisibleTest(unittest.TestCase):
         self.assertEqual(app.counts(self.NOTICES), (6, 4, 2))
 
 
+class RecommendTest(unittest.TestCase):
+    """추천만 보기·카테고리·관심 키워드. 제목은 2026-11 메인 공지 칸에서 수집된 제목을 줄인 것."""
+
+    TODAY = date(2026, 11, 28)
+    NOTICES = [
+        notice("job", title="[앵커사업단] 동계 현장실습학기제 참여학생 모집 안내", posted_at="2026-11-20"),
+        notice("hack", title="★[SW중심대학사업단] DJU OSS·AI 해커톤 경진대회 참여자 모집 안내★", deadline="2026-12-10"),
+        notice("idea", title="충청권 SW중심대학 아이디어 공모전 개최 안내", deadline="2026-12-01"),
+        notice("news", title="[보도자료] 대전대 HRD사업단, 지역 인재 양성", posted_at="2026-11-25"),
+        notice("past", title="동계 계절학기 수강신청 안내 (~11/5까지)", deadline="2026-11-05"),
+        notice("old", title="자격증 특강 안내", posted_at="2026-09-01"),
+        notice("money", title="혁신인재지원금 신청 안내", posted_at="2026-11-23"),
+    ]
+
+    def ids(self, notices):
+        return [n["id"] for n in notices]
+
+    def test_recommended_ids_match_pick_candidates(self):
+        self.assertEqual(app.recommended_ids(self.NOTICES, self.TODAY), {"job", "hack", "idea", "money"})
+
+    def test_arrange_groups_by_category(self):
+        shown = app.visible(self.NOTICES, today=self.TODAY)
+        rec = app.arrange(shown, recommend_ids=app.recommended_ids(self.NOTICES, self.TODAY))
+        # 공모전·경진대회(마감 가까운 순) → 현장실습·취업 → 장학·지원금
+        self.assertEqual(self.ids(rec), ["idea", "hack", "job", "money"])
+        everything = app.arrange(shown)
+        self.assertEqual(self.ids(everything), ["idea", "hack", "job", "past", "money", "old", "news"])
+
+    def test_selected_categories(self):
+        shown = app.visible(self.NOTICES, today=self.TODAY)
+        self.assertEqual(self.ids(app.arrange(shown, selected=["현장실습·취업", "장학·지원금"])), ["job", "money"])
+        self.assertEqual(app.arrange(shown, selected=[]), [])
+
+    def test_interest_first_within_category(self):
+        shown = app.visible(self.NOTICES, today=self.TODAY)
+        rec = app.arrange(shown, selected=["공모전·경진대회"], keywords=["해커톤"])
+        self.assertEqual(self.ids(rec), ["hack", "idea"])
+        rows = app.table_rows(rec, set(), ["해커톤"])
+        self.assertEqual((rows[0]["관심"], rows[1]["관심"]), ("★ 해커톤", ""))
+
+    def test_category_counts(self):
+        shown = app.arrange(app.visible(self.NOTICES, today=self.TODAY))
+        self.assertEqual(app.category_counts(shown), [
+            ("공모전·경진대회", 2), ("현장실습·취업", 1), ("수업·학사", 1), ("장학·지원금", 1), ("비교과·교육", 1), ("소식", 1)])
+
+
 class TableRowsTest(unittest.TestCase):
     def test_unknown_deadline_and_checked(self):
         rows = app.table_rows([notice("a"), notice("b", deadline="2026-12-05", deadline_time="18:00")], {"b"})
         self.assertEqual(rows[0]["마감일"], "미확인")
         self.assertFalse(rows[0]["등록"])
         self.assertEqual((rows[1]["마감일"], rows[1]["시각"], rows[1]["등록"]), ("2026-12-05", "18:00", True))
-        self.assertEqual(list(rows[0]), ["id", "등록", "마감일", "시각", "제목", "채널", "게시일", "원문"])
+        self.assertEqual((rows[0]["카테고리"], rows[0]["관심"]), ("기타 신청", ""))
+        self.assertEqual(list(rows[0]), ["id", "등록", "카테고리", "관심", "마감일", "시각", "제목", "채널", "게시일", "원문"])
 
 
 class FakeResponse:
@@ -268,6 +315,12 @@ class FakeResponse:
     def raise_for_status(self):
         if self.status_code >= 400:
             raise RuntimeError(f"HTTP {self.status_code}")
+
+
+def AppTest_from_file():
+    from streamlit.testing.v1 import AppTest
+
+    return AppTest.from_file(str(APP_PATH), default_timeout=30)
 
 
 class ScreenTest(unittest.TestCase):
@@ -290,6 +343,8 @@ class ScreenTest(unittest.TestCase):
         self.at = AppTest.from_file(str(APP_PATH), default_timeout=30)
         # 아래 화면 테스트는 GitHub 목록(가짜 응답)으로 시작한다. 기본값(내 컴퓨터 파일)은 test_default_source_is_local
         self.at.session_state["source"] = app.SOURCE_GITHUB
+        # 기존 화면 테스트는 전체 목록 기준. 추천 보기(기본 켜짐)는 test_recommend_view
+        self.at.session_state["recommend"] = False
 
     def run_app(self, response):
         with mock.patch("requests.get", return_value=response) as get:
@@ -315,6 +370,37 @@ class ScreenTest(unittest.TestCase):
         self.assertIn("원문과 꼭 대조하세요", self.at.warning[0].value)
         self.assertEqual(self.metrics(), ["3", "2", "1"])
         self.assertIn("표에 3건", self.at.caption[0].value)
+
+    def test_recommend_view(self):
+        # 날짜는 오늘과 상관없이 결과가 같도록 아주 먼 과거·미래로
+        data = [
+            notice("hack", title="DJU OSS·AI 해커톤 경진대회 참여자 모집", deadline="2099-12-05"),
+            notice("job", title="동계 현장실습학기제 참여학생 모집", posted_at="2099-01-01"),
+            notice("news", title="[보도자료] HRD사업단 소식", posted_at="2099-01-01"),
+            notice("past", title="장학금 신청 안내", deadline="2020-01-01"),
+            notice("old", title="자격증 특강 안내", posted_at="2020-01-01"),
+        ]
+        at = AppTest_from_file()
+        at.session_state["source"] = app.SOURCE_GITHUB
+        with mock.patch("requests.get", return_value=FakeResponse(200, data)), \
+                mock.patch.dict("os.environ", {"ALERT_KEYWORDS": "현장실습"}):
+            at.run()
+            self.assertFalse(at.exception)
+            self.assertTrue(at.checkbox(key="recommend").value)  # 기본은 추천만
+            self.assertEqual(at.text_input(key="keywords").value, "현장실습")  # .env 관심 키워드가 기본값
+            self.assertIn("표에 2건", at.caption[0].value)
+            self.assertEqual(at.caption[1].value, "추천 카테고리: 공모전·경진대회 1 · 현장실습·취업 1")
+            self.assertEqual([m.value for m in at.metric], ["5", "2", "3"])  # 위쪽 숫자는 전체
+
+            at.multiselect(key="categories").set_value(["현장실습·취업"])
+            at.run()
+            self.assertIn("표에 1건", at.caption[0].value)
+
+            at.multiselect(key="categories").set_value(list(app.categories.ORDER))
+            at.checkbox(key="recommend").uncheck()
+            at.run()
+            self.assertIn("표에 5건", at.caption[0].value)
+            self.assertIn("소식 1", at.caption[1].value)
 
     def test_github_not_collected_yet(self):
         self.run_app(FakeResponse(404))
