@@ -13,6 +13,7 @@
 |---|---|
 | `magami/daily.py` | 하루 1회 실행: 메인 공지 칸 수집 → 저장 → 새 공지 알림 ([`docs/daily-automation.md`](../docs/daily-automation.md)) |
 | `magami/collect_homepage.py` | 허용된 메인 페이지의 공지 칸에서 제목·게시일·링크 수집 (robots.txt 확인, 아래 설명) |
+| `magami/categories.py` | 공지 제목만 보고 카테고리를 나눈다 (공모전·경진대회 / 비교과·교육 / 현장실습·취업 / 장학·지원금 / 모집·참여 / 수업·학사 / 기타 신청 / 소식). AI 없이 규칙으로, 말머리는 쓰지 않음 |
 | `magami/store.py` | `notices.json` 읽기·쓰기, 새 공지 골라내기 (사용자가 정리한 마감일은 덮어쓰지 않음) |
 | `magami/notify.py` | 새 공지 이메일 알림 (Gmail 앱 비밀번호) |
 | `magami/calendar_sync.py` | 체크한 공지를 사용자 본인의 구글 캘린더에 등록 (중복 방지, 하루 전 알림). 준비 방법은 [`app/README.md`](../app/README.md) |
