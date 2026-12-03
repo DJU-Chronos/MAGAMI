@@ -55,7 +55,7 @@
    `-WhatIf` 결과를 보여 주고 사용자가 동의하면 `-WhatIf` 없이 다시 실행한다. `data/notices.json`이 생기면 심화 성공이다.
 5. 캘린더 일괄 등록을 원하면 (C-6): Google Cloud 콘솔 단계를 하나씩 안내하고, 사용자가 받은 JSON을 레포 최상위에 `credentials.json`으로 두게 한다. 파일이 있는지만 확인하고 내용은 열지 않는다.
 6. (Claude Code 사용자) 공지 고르기: 구글 캘린더 커넥터가 연결돼 있으면 `/magami-pick`으로 신청 공지를 카테고리별로 보고 고른 것만 캘린더에 넣을 수 있다고 알려 준다. 이 경로는 C-6(`credentials.json`)이 필요 없다. 순서는 `.claude/skills/magami-pick/SKILL.md`.
-7. 체크 화면 (C-5): `.venv\Scripts\python -m streamlit run app/streamlit_app.py`를 실행하고, 왼쪽에서 **내 컴퓨터 파일**을 고르라고 안내한다. 첫 등록 때 구글 로그인은 사용자가 브라우저에서 직접 한다.
+7. 체크 화면 (C-5): `.venv\Scripts\python -m streamlit run app/streamlit_app.py`를 실행하고, 왼쪽에서 **내 컴퓨터 파일**을 고르라고 안내한다. 추천 공지가 카테고리별로 나오면 원하는 공지만 **등록** 칸에 체크하고 등록 버튼을 누르게 한다(D12). 첫 등록 때 구글 로그인은 사용자가 브라우저에서 직접 한다.
 
 ## 끝났을 때
 
