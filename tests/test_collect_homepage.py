@@ -202,6 +202,21 @@ class ParseMainPageTest(unittest.TestCase):
         self.assertEqual(notices[0]["id"], "homepage_inno_555560")
         self.assertEqual(notices[0]["posted_at"], "2026-11-20")  # .con 속 날짜가 아님
 
+    def test_preview_fills_deadline(self):
+        # 맨 위 카드의 미리보기(p.txt / 날짜 아닌 dd / .con)에서 신청 마감일을 채운다
+        top, item = self.parse(PAGE_MONTH_DAY)
+        self.assertEqual((top["deadline"], top["deadline_time"]), ("2026-12-31", None))
+        self.assertIsNone(item["deadline"])  # 미리보기 없는 목록 글은 비워 둠
+        top, item = self.parse(PAGE_SPAN)
+        self.assertEqual(top["deadline"], "2026-11-30")
+        self.assertIsNone(item["deadline"])
+        other = self.parse(PAGE_OTHER_TAB, tab="사업단소식", base="https://www.dju.ac.kr/inno/main.do")[0]
+        self.assertEqual(other["deadline"], "2026-12-31")
+
+    def test_preview_text_is_not_saved(self):
+        for notice in self.parse(PAGE_MONTH_DAY) + self.parse(PAGE_SPAN):
+            self.assertNotIn("신청기간", " ".join(str(v) for v in notice.values()))
+
     def test_missing_tab_raises(self):
         with self.assertRaises(ValueError):
             self.parse(PAGE_OTHER_TAB)  # '공지사항' 칸이 없는 페이지

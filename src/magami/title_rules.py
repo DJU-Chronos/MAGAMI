@@ -94,6 +94,51 @@ def deadline_from_title(title: str | None, posted_at: str | None) -> tuple[str |
     return None, None
 
 
+# 미리보기 글의 신청 기간 이름표. 이 이름표 뒤의 날짜만 마감일로 본다 ("일시 : 12.02~12.03" 같은 행사 날짜는 읽지 않음)
+_PERIOD_LABEL = re.compile(
+    r"(?:신청|접수|모집|지원|제출|참가신청|사전신청)\s*(?:기간|기한|마감|마감일|일정)|마감\s*(?:일|일시|기한)"
+)
+# 이름표 다음 항목이 시작되는 표시: 여기서 끊어야 다른 항목의 날짜를 읽지 않는다
+_NEXT_ITEM = re.compile(r"[≫■♥▶►●◆※☎]|\s-\s|\n|신청\s*방법|접수\s*방법|대상\s*:|문의")
+_SEGMENT_MAX = 80
+
+
+def deadline_from_text(text: str | None, posted_at: str | None) -> tuple[str | None, str | None]:
+    """본문 미리보기 같은 긴 글에서 (마감일, 마감 시각)을 읽는다. 못 읽으면 (None, None).
+
+    1) '신청기간 : 11.24.(화) ~ 11.30.(월) 13시까지'처럼 신청 기간 이름표 뒤의 날짜 범위에서 끝 날짜(+시각)
+    2) 이름표가 없으면 제목 규칙과 같이 '…까지'·'…마감' 바로 앞의 날짜
+    """
+    if not text:
+        return None, None
+    try:
+        posted = date.fromisoformat(posted_at) if posted_at else None
+    except ValueError:
+        posted = None
+
+    for label in _PERIOD_LABEL.finditer(text):
+        segment = text[label.end(): label.end() + _SEGMENT_MAX]
+        segment = re.sub(r"^\s*[:：]?\s*", "", segment)
+        stop = _NEXT_ITEM.search(segment)
+        if stop:
+            segment = segment[: stop.start()]
+        dates = list(_DATE.finditer(segment))
+        if not dates:
+            continue
+        last = dates[-1]  # 기간이면 끝 날짜, 하루뿐이면 그 날짜
+        month, day = int(last.group(2)), int(last.group(3))
+        year = _year_for(month, day, posted, int(last.group(1)) if last.group(1) else None)
+        if year is None:
+            continue
+        try:
+            deadline = date(year, month, day).isoformat()
+        except ValueError:
+            continue
+        between = _BETWEEN.match(segment[last.end():])
+        return deadline, (_time_text(*between.groups()) if between else None)
+    return deadline_from_title(text, posted_at)
+
+
 def is_news(title: str | None) -> bool:
     """[보도자료]·[홍보안내]처럼 신청할 것이 없는 소식 글이면 True."""
     return bool(title and _NEWS_TAG.search(title))
