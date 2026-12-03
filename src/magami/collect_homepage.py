@@ -16,6 +16,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
+from . import title_rules
 from .extract import make_notice
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -158,6 +159,23 @@ def _title(link) -> str | None:
     return text or None
 
 
+def _preview_text(item) -> str | None:
+    """공지 칸(주로 맨 위 카드)에 보이는 본문 미리보기 글. 없으면 None.
+
+    p.txt / .con (바이오헬스·HRD·사물인터넷) 또는 날짜가 아닌 dd (앵커사업단).
+    메인 페이지에 이미 보이는 글만 읽고, 저장하지 않는다(마감일 계산에만 씀).
+    """
+    parts = [t.get_text(" ", strip=True) for t in item.select(".txt, .con")]
+    if not parts:
+        parts = [
+            dd.get_text(" ", strip=True)
+            for dd in item.find_all("dd")
+            if "date" not in (dd.get("class") or []) and not dd.select_one(".date")
+        ]
+    text = " ".join(p for p in parts if p)
+    return text or None
+
+
 def _notice_box(soup, tab: str):
     """제목이 tab인 h2/h3 바로 다음의 div.list_box."""
     for heading in soup.find_all(["h2", "h3"]):
@@ -190,13 +208,16 @@ def parse_main_page(html: str, base_url: str, channel: str, tab: str = DEFAULT_T
             continue
         seen.add(url)
         item = link.find_parent("li") or link.find_parent(class_="top_list") or link
+        posted_at = _posted_at(item, today)
+        # 미리보기가 있으면 '신청기간 : … ~ 날짜'에서 마감일을 채운다 (원문은 열지 않음, D1)
+        deadline, deadline_time = title_rules.deadline_from_text(_preview_text(item), posted_at)
         notices.append(
             make_notice(
-                {"title": _title(link), "is_notice": None},
+                {"title": _title(link), "is_notice": None, "deadline": deadline, "deadline_time": deadline_time},
                 url=url,
                 source="auto",
                 channel=channel,
-                posted_at=_posted_at(item, today),
+                posted_at=posted_at,
             )
         )
     return notices

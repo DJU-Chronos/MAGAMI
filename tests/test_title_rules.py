@@ -69,6 +69,47 @@ class DeadlineFromTitleTest(unittest.TestCase):
         self.assertIsNone(n["deadline"])  # 원본은 바꾸지 않음
 
 
+class DeadlineFromPreviewTest(unittest.TestCase):
+    """메인 페이지 미리보기 글(2026-12-03 확인한 4곳 문장을 줄인 것)에서 마감일 읽기."""
+
+    def test_real_previews(self):
+        T = title_rules.deadline_from_text
+        cases = (
+            # 앵커사업단: 행사 '일시'가 먼저 나오고, 신청기간은 뒤에 있음
+            ("■ 행사개요- 행사명 : 현장실습기관 박람회- 일시 : 12.02.(수)~12.03.(목) 10:00 ~ 17:00 (12:00~13:00 제외)"
+             "- 장소 : 맥센터■ 사전신청 안내≫ 신청기간 : 2026.11.24.(화) ~ 2026. 11. 30.(월) 13시까지≫ 신청방법 : 네이버폼",
+             "2026-11-24", ("2026-11-30", "13:00")),
+            # 바이오헬스: 시작일 없이 끝만
+            ("역량강화 혁신인재지원금 신청 안내드립니다.신청기간 : ~2026.12.31.(목)신청방법 : 온라인 폼 작성 후 제출",
+             "2026-11-23", ("2026-12-31", None)),
+            # 사물인터넷: 시작·끝 모두 시각
+            ("♥ 신청 기간: 2026. 11. 09.(월), 10:00 ~ 11. 13.(금), 17:00까지♥ 신청 방법: 통합정보시스템",
+             "2026-11-06", ("2026-11-13", "17:00")),
+            # HRD 보도자료: 날짜 없음
+            ("2026년 11월 27일 에듀타임즈 보도자료 입니다.", "2026-12-03", (None, None)),
+        )
+        for text, posted, expected in cases:
+            with self.subTest(text=text[:20]):
+                self.assertEqual(T(text, posted), expected)
+
+    def test_event_date_only_is_not_deadline(self):
+        T = title_rules.deadline_from_text
+        self.assertEqual(T("일시 : 12.02.(수)~12.03.(목) 10:00 ~ 17:00 장소 : 맥센터", "2026-11-24"), (None, None))
+
+    def test_labels_and_fallback(self):
+        T = title_rules.deadline_from_text
+        self.assertEqual(T("접수기간: 11/13~12/4", "2026-11-10"), ("2026-12-04", None))
+        self.assertEqual(T("모집 기간 : 2026년 12월 10일 18:00까지", None), ("2026-12-10", "18:00"))
+        self.assertEqual(T("제출기한: 1.5(월) 오후 5시", "2026-12-20"), ("2027-01-05", "17:00"))  # 연도 없음 → 다음 해
+        self.assertEqual(T("서류는 12.10.(목)까지 제출", "2026-12-01"), ("2026-12-10", None))  # 이름표 없음 → 제목 규칙
+        self.assertEqual(T(None, "2026-12-01"), (None, None))
+
+    def test_next_item_dates_are_not_used(self):
+        # 신청기간에 날짜가 없으면 뒤 항목(오리엔테이션 등)의 날짜를 가져오지 않는다
+        T = title_rules.deadline_from_text
+        self.assertEqual(T("신청기간 : 선착순 마감≫ 오리엔테이션 : 12.17.(목)", "2026-12-01"), (None, None))
+
+
 class KeywordAndNewsTest(unittest.TestCase):
     def test_keywords(self):
         self.assertEqual(title_rules.parse_keywords(" 해커톤, 공모전,,현장 실습 "), ["해커톤", "공모전", "현장 실습"])

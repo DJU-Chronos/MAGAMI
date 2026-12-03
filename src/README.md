@@ -34,6 +34,7 @@ python -m magami.extract --text-file data/raw/공지.txt --url https://... --pos
 - 요청 전에 `robots.txt`를 확인한다 (`*`, `$` 규칙 지원). 허용되지 않으면 요청하지 않는다.
 - 공지 목록·본문 페이지(`/*/na/ntt/`)는 열지 않는다. 글 주소만 저장한다.
 - 공지 칸 제목이 '공지사항'이 아닌 사이트는 `channels.yaml`에 `tab`으로 적는다 (예: 대학혁신지원사업 `사업단소식`).
+- 공지 칸 맨 위 카드에 **미리보기 글**이 보이면, "신청기간·접수기간·모집기간 …" 뒤의 날짜로 마감일·시각을 채운다 (`title_rules.deadline_from_text`). "일시 : 12.02~12.03" 같은 행사 날짜는 읽지 않고, 미리보기 글은 저장하지 않는다.
 
 ```bash
 python -m magami.collect_homepage          # 채널별 공지 목록 보기
